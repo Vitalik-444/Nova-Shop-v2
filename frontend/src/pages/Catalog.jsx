@@ -11,6 +11,26 @@ const PAGE_SIZE = 12;
 const MAX_PAGE_BUTTONS = 7;
 const RATING_STEPS = [4.5, 4, 3];
 
+// Відображення імен продавців → назва бренду/компанії
+// Усі інші імена → "NovaShop" (оригінальний асортимент магазину)
+const SELLER_GROUP_MAP = {
+  // Компанії (IDs 91-96)
+  "Apple Ukraine":           "Apple Ukraine",
+  "Nike Ukraine Official":   "Nike Ukraine",
+  "Samsung Electronics UA":  "Samsung Electronics",
+  "L'Oréal Paris Ukraine":   "L'Oréal Paris",
+  "IKEA Ukraine":            "IKEA Ukraine",
+  "Adidas Ukraine Official": "Adidas Ukraine",
+  // Артизани (IDs 71-76) → бренд
+  "Тарас Мельник":    "Melnyk Leather Craft",
+  "Владислав Іваненко": "Ivanenko Tech Studio",
+  "Марина Грищенко":  "Hryshchenko Wood & Home",
+  "Ольга Данилюк":    "Danyliuk Ceramics",
+  "Дмитро Шевчук":    "Shevchuk Outdoor & EDC",
+  "Сергій Ткачук":    "Carpathian Bee & Herb",
+};
+const getSellerGroup = seller => SELLER_GROUP_MAP[seller] || "NovaShop";
+
 const EMPTY_FILTERS = { min: "", max: "", rating: 0, seller: "", discount: false, stock: false };
 
 export default function Catalog() {
@@ -123,7 +143,15 @@ export default function Catalog() {
     return counts;
   }, [searched]);
 
-  const sellers = useMemo(() => [...new Set(searched.map(product => product.seller).filter(Boolean))].sort(), [searched]);
+  // Унікальні групи продавців (бренди/компанії), відсортовані: NovaShop перший, решта за алфавітом
+  const sellers = useMemo(() => {
+    const groups = [...new Set(searched.map(p => getSellerGroup(p.seller)).filter(Boolean))];
+    return groups.sort((a, b) => {
+      if (a === "NovaShop") return -1;
+      if (b === "NovaShop") return 1;
+      return a.localeCompare(b);
+    });
+  }, [searched]);
 
   const filtered = useMemo(() => {
     const min = filters.min === "" ? null : Number(filters.min);
@@ -135,7 +163,7 @@ export default function Catalog() {
       if (min !== null && converted < min) return false;
       if (max !== null && converted > max) return false;
       if (filters.rating && (product.rating || 0) < filters.rating) return false;
-      if (filters.seller && product.seller !== filters.seller) return false;
+      if (filters.seller && getSellerGroup(product.seller) !== filters.seller) return false;
       if (filters.discount && !(product.discountPercentage > 0)) return false;
       if (filters.stock && !(product.stock > 0)) return false;
       return true;
