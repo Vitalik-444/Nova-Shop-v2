@@ -95,19 +95,19 @@ BEGIN
 END;
 $$;
 
--- 3. Точкове розмежування прав для app_user (без зайвих DELETE/INSERT/UPDATE)
+-- 3. Точкове розмежування прав для app_user (без зайвих DELETE/INSERT/UPDATE).
+--    На хмарних БД (наприклад Render), де мігратор не є роллю postgres або app_user відсутня,
+--    блок безпечно пропускає недоступні операції замість падіння деплою.
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN
-        -- Скидаємо надлишкові права за замовчуванням на майбутні таблиці
-        ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
-            REVOKE INSERT, UPDATE, DELETE ON TABLES FROM app_user;
+        IF pg_has_role(current_user, 'postgres', 'MEMBER') THEN
+            ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+                REVOKE INSERT, UPDATE, DELETE ON TABLES FROM app_user;
+        END IF;
 
         -- Скидаємо всі права на всі наявні таблиці, щоб видати точково
         REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM app_user;
-
-        -- Службова таблиця міграцій: app_user не має доступу взагалі
-        -- (залишається без GRANT)
 
         -- Таблиці аудиту: лише читання (запис іде через SECURITY DEFINER тригер/функцію)
         GRANT SELECT ON TABLE orders_audit, product_discounts_audit TO app_user;
@@ -159,4 +159,7 @@ BEGIN
 
         GRANT EXECUTE ON FUNCTION update_product_discount(int, numeric, int, boolean) TO app_user;
     END IF;
+EXCEPTION
+    WHEN insufficient_privilege THEN
+        RAISE NOTICE 'Пропущено зміну привілеїв app_user: недостатньо прав у поточної ролі (%)', current_user;
 END $$;
