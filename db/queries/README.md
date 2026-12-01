@@ -148,6 +148,34 @@ dotnet run --project src/App -- report category-tree --max-depth 5
 - табличну функцію `product_reviews_history(product_id, limit)` і скалярну `check_and_reserve_stock(product_id, quantity)` з `RAISE EXCEPTION ... USING ERRCODE` для некоректного аргументу;
 - тригер `orders_audit_trg` (`AFTER INSERT OR DELETE OR UPDATE OF status`, `FOR EACH ROW`), який пише `to_jsonb(OLD)` і `to_jsonb(NEW)` у таблицю `orders_audit`.
 
+### Мінімальні права ролі `app_user` та демонстрація відмови (Лабораторна робота №8)
+
+Міграція `db/sql/024_least_privilege_app_user.sql` застосовує принцип найменших привілеїв для `app_user`:
+- `orders_audit`, `product_discounts_audit` — лише `SELECT` (запис відбувається через `SECURITY DEFINER` тригер/функцію);
+- `orders` — `SELECT, INSERT, UPDATE` (без `DELETE`); `order_items` — `SELECT, INSERT` (без `UPDATE, DELETE`);
+- `schema_migrations` — доступ заборонено повністю; DDL (`ALTER TABLE`, `DROP TABLE`) — заборонено.
+
+Приклад перевірки відмови (`42501 permission denied`) від імені `app_user`:
+
+```sql
+SET ROLE app_user;
+
+-- 1. Спроба видалити або підробити запис аудиту:
+DELETE FROM orders_audit WHERE id = 1;
+-- ERROR:  permission denied for table orders_audit
+
+-- 2. Спроба видалити замовлення:
+DELETE FROM orders WHERE id = 1;
+-- ERROR:  permission denied for table orders
+
+-- 3. Спроба змінити схему:
+ALTER TABLE products ADD COLUMN test_col text;
+-- ERROR:  must be owner of table products
+
+RESET ROLE;
+```
+
+
 Транзакційна команда `checkout` оформлює замовлення трьома кроками в одній транзакції (замовлення, позиція, списання залишку). Перевірка залишку йде під замком `SELECT ... FOR UPDATE`, при `40001` та `40P01` уся транзакція повторюється (до 3 спроб).
 
 ```bash

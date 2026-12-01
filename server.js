@@ -6,20 +6,36 @@ require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const isProd = process.env.NODE_ENV === 'production';
+
+if (isProd) {
+    app.set('trust proxy', 1);
+    if (!process.env.SESSION_SECRET) {
+        console.warn('[SECURITY] SESSION_SECRET is not set in production! Set it in environment variables.');
+    }
+}
+
+const allowedOrigins = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map(s => s.trim()).filter(Boolean)
+    : null;
 
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(cors({ origin: true, credentials: true }));
+app.use(cors({
+    origin: allowedOrigins || true,
+    credentials: true
+}));
 
 // Sessions
 app.use(session({
-    secret: process.env.SESSION_SECRET || 'secret',
+    secret: process.env.SESSION_SECRET || 'dev-novashop-session-secret',
     resave: false,
     saveUninitialized: false,
     cookie: {
         httpOnly: true,
-        secure: false, // set to true if using HTTPS
+        sameSite: 'lax',
+        secure: process.env.COOKIE_SECURE === 'true' ? true : (isProd ? 'auto' : false),
         maxAge: 1000 * 60 * 60 * 24 // 1 day
     }
 }));

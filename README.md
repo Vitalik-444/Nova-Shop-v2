@@ -90,13 +90,16 @@ NovaShop provides a complete shopping flow — catalog browsing, favorites, cart
 │   ├── lib/mapping.js        # Mapping between frontend contract and DB schema
 │   └── routes/               # auth, products, cart, favorites, orders, reviews, admin
 ├── db/
-│   ├── sql/                  # Forward-only migrations 001–016
+│   ├── sql/                  # Forward-only migrations 001–025
+│   ├── backup/               # Backup & restore guide (pg_dump / pg_restore)
 │   ├── docker/init/          # Creates the restricted app_user role on first start
 │   ├── queries/              # Lab queries (lab4, lab5, lab7)
 │   └── docs/                 # Schema diagram and reference SQL
 ├── scripts/
 │   ├── migrate.js            # Migration runner
-│   ├── import-mysql.js       # One-off MySQL → PostgreSQL data import
+│   ├── seed.js               # Seed data runner
+│   ├── backup.js             # pg_dump -Fc + row-count check
+│   ├── restore.js            # Clean DB pg_restore + row-count verification
 │   └── smoke.js              # End-to-end API checks
 ├── frontend/                 # React source (Vite)
 │   └── src/                  # pages, components, context, i18n, api, styles
@@ -177,7 +180,9 @@ All settings are read from `.env`.
 | `npm run docker:down`       | Stop the Docker containers                                                    |
 | `npm run db:migrate`        | Apply pending migrations (demo data skipped)                                  |
 | `npm run db:migrate:demo`   | Apply migrations including demo seed data (`002`, `005`)                      |
-| `npm run db:import-mysql`   | Import data from the legacy MySQL database                                    |
+| `npm run db:seed`           | Populate seed data from `db/seed/data.sql`                                    |
+| `npm run db:backup`         | Create `pg_dump -Fc` backup and log row counts before dump                    |
+| `npm run db:restore`        | Restore dump into a clean database and verify row counts                      |
 | `npm run db:smoke`          | Run end-to-end API checks against a running server                            |
 | `npm run frontend:dev`      | Start the Vite dev server on `:5173` (proxies `/api` to `:3000`)              |
 | `npm run frontend:build`    | Rebuild the React bundle into `assets/` and `index.html`                      |
@@ -222,10 +227,16 @@ Migrations live in `db/sql/` and follow a strict **forward-only** rule:
 | `014`     | User viewed products (`user_viewed_products` table)          |
 | `015`     | Product discounts validation, audit and RBAC function        |
 | `016`     | Refine discounts RBAC by seller role (no hardcoded store names) |
+| `017`     | Admin statistics views and user management                   |
+| `018`     | Assistant search FTS index and `assistant_logs` table        |
+| `019`–`020` | Product multilingual descriptions and sync                 |
+| `021`–`023` | Community users, brand sellers, and catalog expansion      |
+| `024`     | Least-privilege `app_user` grants & `SECURITY DEFINER` audit |
+| `025`     | `pg_trgm` title index, composite `(category_id, price)` & partial in-stock index |
 
 ### Least-privilege access
 
-The application connects as **`app_user`**, which can read and write data but cannot alter the schema. Schema changes are performed only by the migrator (`postgres`) role.
+The application connects as **`app_user`**, which has granular per-table privileges (`024_least_privilege_app_user.sql`): read-only (`SELECT`) on audit tables (`orders_audit`, `product_discounts_audit`), no `DELETE` on `orders` or `order_items`, no access to `schema_migrations`, and no DDL permissions. Audit logging runs inside `SECURITY DEFINER` trigger/functions, and schema changes are performed only by the migrator (`postgres`) role.
 
 ---
 
