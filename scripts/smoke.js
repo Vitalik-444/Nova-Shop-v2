@@ -42,6 +42,10 @@ function client() {
 
     console.log('Користувач');
     ok((await u('auth', 'register', { body: { name: 'Smoke', email, password: '123' } })).status === 422, 'короткий пароль → 422');
+    const resetRequest = await u('auth', 'request-password-reset', { body: { email: `missing-${Date.now()}@example.test` } });
+    ok(resetRequest.success && /якщо|if an account/i.test(resetRequest.message), 'запит скидання не розкриває наявність email');
+    const invalidReset = await u('auth', 'reset-password', { body: { token: '0'.repeat(64), newPassword: 'new-password-123' } });
+    ok(invalidReset.status === 400, 'недійсний токен скидання відхиляється');
     const reg = await u('auth', 'register', { body: { name: 'Smoke', email, password: 'secret123' } });
     ok(reg.success && reg.user.role === 'user', 'register');
     ok((await u('auth', 'register', { body: { name: 'Smoke', email, password: 'secret123' } })).status === 409, 'дубль email → 409');

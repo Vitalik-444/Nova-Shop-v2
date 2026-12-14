@@ -139,6 +139,14 @@ export function login(email, password) {
   return safe(() => send(`${AUTH_URL}?action=login`, { email, password }), NETWORK_ERROR);
 }
 
+export function requestPasswordReset(email) {
+  return safe(() => send(`${AUTH_URL}?action=request-password-reset`, { email }), NETWORK_ERROR);
+}
+
+export function resetPassword(token, newPassword) {
+  return safe(() => send(`${AUTH_URL}?action=reset-password`, { token, newPassword }), NETWORK_ERROR);
+}
+
 export function register(name, email, password) {
   return safe(() => send(`${AUTH_URL}?action=register`, { name, email, password }), NETWORK_ERROR);
 }

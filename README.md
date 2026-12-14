@@ -156,6 +156,7 @@ All settings are read from `.env`.
 | Variable                | Description                                                         | Default (`.env.example`)                                    |
 | ----------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `PORT`                  | HTTP port of the server                                             | `3000`                                                      |
+| `APP_URL`               | Public base URL for password-reset links (`RENDER_EXTERNAL_URL` is used on Render) | `http://localhost:3000` |
 | `SESSION_SECRET`        | Secret used to sign session cookies — **change it in production**   | `change-me`                                                 |
 | `DATABASE_URL`          | Runtime connection, uses the restricted `app_user` role             | `postgres://app_user:app_pass@localhost:5432/myproject`     |
 | `DATABASE_MIGRATOR_URL` | Privileged connection used by migrations and the importer           | `postgres://postgres:postgres@localhost:5432/myproject`     |
@@ -166,6 +167,7 @@ All settings are read from `.env`.
 | `SMTP_HOST`             | SMTP server (optional)                                              | `smtp.gmail.com`                                            |
 | `SMTP_PORT`             | SMTP port (`465` enables TLS)                                       | `587`                                                       |
 | `SMTP_USER` / `SMTP_PASS` | SMTP credentials — e-mail is skipped if empty                     | —                                                           |
+| `BREVO_API_KEY` / `RESEND_API_KEY` | Optional email delivery providers for account and password-reset emails | — |
 | `SMTP_FROM_NAME`        | Sender display name                                                 | `NovaShop`                                                  |
 
 ---
@@ -185,7 +187,7 @@ All settings are read from `.env`.
 | `npm run db:restore`        | Restore dump into a clean database and verify row counts                      |
 | `npm run db:smoke`          | Run end-to-end API checks against a running server                            |
 | `npm run frontend:dev`      | Start the Vite dev server on `:5173` (proxies `/api` to `:3000`)              |
-| `npm run frontend:build`    | Rebuild the React bundle into `assets/` and `index.html`                      |
+| `npm run frontend:build`    | Build the React frontend into `dist/`                                         |
 
 ---
 

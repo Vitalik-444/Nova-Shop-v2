@@ -1,5 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
+const { withTransaction } = require('../db');
 const { db, roleToApi, UNIQUE_VIOLATION } = require('../lib/mapping');
 const { sendMail } = require('../mailer');
 const router = express.Router();
@@ -26,6 +28,106 @@ router.all('/', async (req, res) => {
     const body = req.body || {};
 
     try {
+        if (action === 'request-password-reset') {
+            const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+            if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                return res.status(422).json({ success: false, message: 'Введіть коректну email-адресу' });
+            }
+
+            const genericMessage = 'Якщо акаунт із цією адресою існує, ми надішлемо посилання для зміни пароля.';
+            const { rows } = await db.query('SELECT id, full_name, email FROM users WHERE email = $1 LIMIT 1', [email]);
+            const user = rows[0];
+            if (!user) return res.json({ success: true, message: genericMessage });
+
+            const recent = await db.query(`
+                SELECT 1 FROM password_reset_tokens
+                WHERE user_id = $1 AND created_at > now() - interval '5 minutes'
+                LIMIT 1
+            `, [user.id]);
+            if (recent.rowCount) return res.json({ success: true, message: genericMessage });
+
+            const baseUrl = process.env.APP_URL || process.env.RENDER_EXTERNAL_URL ||
+                (process.env.NODE_ENV === 'production' ? '' : `${req.protocol}://${req.get('host')}`);
+            if (!baseUrl) {
+                console.error('Password reset email not sent: APP_URL is not configured');
+                return res.json({ success: true, message: genericMessage });
+            }
+
+            const token = crypto.randomBytes(32).toString('hex');
+            const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+            await db.query('UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [user.id]);
+            await db.query(`
+                INSERT INTO password_reset_tokens (token_hash, user_id, expires_at)
+                VALUES ($1, $2, now() + interval '30 minutes')
+            `, [tokenHash, user.id]);
+            await db.query(`
+                DELETE FROM password_reset_tokens
+                WHERE created_at < now() - interval '2 days'
+            `);
+
+            const resetUrl = `${baseUrl.replace(/\/+$/, '')}/reset-password?token=${token}`;
+            const html = `
+                <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e0e0e0;border-radius:12px;background:#ffffff;">
+                    <h2 style="color:#00A046;margin-top:0;">NovaShop — зміна пароля</h2>
+                    <p style="font-size:15px;color:#333;">Ми отримали запит на зміну пароля вашого акаунта.</p>
+                    <p style="margin:24px 0;"><a href="${resetUrl}" style="display:inline-block;padding:12px 20px;background:#00A046;color:#fff;text-decoration:none;border-radius:8px;">Задати новий пароль</a></p>
+                    <p style="font-size:14px;color:#555;">Посилання діє 30 хвилин і може бути використане лише один раз. Якщо ви не надсилали запит, проігноруйте цей лист.</p>
+                </div>
+            `;
+
+            try {
+                const mailResult = await sendMail(user.email, user.full_name, 'NovaShop: зміна пароля', html);
+                if (!mailResult?.messageId || mailResult.simulated) {
+                    await db.query('UPDATE password_reset_tokens SET used_at = now() WHERE token_hash = $1', [tokenHash]);
+                    console.error('Password reset email was not delivered; configure SMTP, Brevo, or Resend.');
+                }
+            } catch (mailError) {
+                await db.query('UPDATE password_reset_tokens SET used_at = now() WHERE token_hash = $1', [tokenHash]).catch(() => {});
+                console.error('Password reset email error:', mailError.message);
+            }
+
+            return res.json({ success: true, message: genericMessage });
+        }
+
+        if (action === 'reset-password') {
+            const token = typeof body.token === 'string' ? body.token.trim().toLowerCase() : '';
+            const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+            if (!/^[a-f0-9]{64}$/i.test(token)) {
+                return res.status(422).json({ success: false, message: 'Посилання для зміни пароля некоректне або застаріле.' });
+            }
+            if (newPassword.length < 8 || Buffer.byteLength(newPassword, 'utf8') > 72) {
+                return res.status(422).json({ success: false, message: 'Пароль має містити щонайменше 8 символів і не більше 72 байтів.' });
+            }
+
+            const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+            const validToken = await db.query(`
+                SELECT 1 FROM password_reset_tokens
+                WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+                LIMIT 1
+            `, [tokenHash]);
+            if (!validToken.rowCount) {
+                return res.status(400).json({ success: false, message: 'Посилання для зміни пароля недійсне або застаріле.' });
+            }
+
+            const passwordHash = await bcrypt.hash(newPassword, 10);
+            const userId = await withTransaction(async client => {
+                const { rows } = await client.query(`
+                    SELECT user_id FROM password_reset_tokens
+                    WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+                    FOR UPDATE
+                `, [tokenHash]);
+                if (!rows.length) return null;
+
+                const id = rows[0].user_id;
+                await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, id]);
+                await client.query('UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [id]);
+                return id;
+            });
+
+            if (!userId) return res.status(400).json({ success: false, message: 'Посилання для зміни пароля недійсне або застаріле.' });
+            return res.json({ success: true, message: 'Пароль змінено. Тепер можна увійти.' });
+        }
+
         if (action === 'register') {
             const name = (body.name || '').trim();
             const email = (body.email || '').trim().toLowerCase();

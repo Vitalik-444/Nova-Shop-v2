@@ -62,6 +62,10 @@ export default function Login() {
             <button className="btn auth-btn">{t("loginAction")}</button>
 
             <p className="auth-link">
+              <Link to="/forgot-password">{t("forgotPassword")}</Link>
+            </p>
+
+            <p className="auth-link">
               <span>{t("noAccount")}</span>
               <Link to="/register">{t("registerAction")}</Link>
             </p>
