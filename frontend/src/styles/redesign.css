@@ -1979,6 +1979,7 @@
 .nv-header :focus-visible, .nv-card :focus-visible, .nv-btn:focus-visible, .nv-icon-btn:focus-visible, .nv-tabs button:focus-visible, .nv-option:focus-within {
   outline: 2px solid var(--nv-accent); outline-offset: 2px;
 }
+.nv-search input:focus-visible { outline: none; }
 
 @media (max-width: 1200px) {
   .nv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

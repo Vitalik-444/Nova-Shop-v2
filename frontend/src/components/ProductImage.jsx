@@ -1,18 +1,20 @@
+import { useEffect, useState } from "react";
+
 const FALLBACK_IMAGE = "/images/product-placeholder.png";
 
 export default function ProductImage({ src, ...props }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
   return (
     <img
       {...props}
-      src={src || FALLBACK_IMAGE}
-      onError={event => {
-        const image = event.currentTarget;
-        if (image.dataset.fallbackApplied) {
-          image.style.visibility = "hidden";
-          return;
-        }
-        image.dataset.fallbackApplied = "true";
-        image.src = FALLBACK_IMAGE;
+      src={failed || !src ? FALLBACK_IMAGE : src}
+      onError={() => {
+        if (!failed && src) setFailed(true);
       }}
     />
   );
