@@ -37,14 +37,20 @@ router.all('/', async (req, res) => {
             const genericMessage = 'Якщо акаунт із цією адресою існує, ми надішлемо посилання для зміни пароля.';
             const { rows } = await db.query('SELECT id, full_name, email FROM users WHERE email = $1 LIMIT 1', [email]);
             const user = rows[0];
-            if (!user) return res.json({ success: true, message: genericMessage });
+            if (!user) {
+                console.info('[PasswordReset] No account matched the request.');
+                return res.json({ success: true, message: genericMessage });
+            }
 
             const recent = await db.query(`
                 SELECT 1 FROM password_reset_tokens
                 WHERE user_id = $1 AND created_at > now() - interval '5 minutes'
                 LIMIT 1
             `, [user.id]);
-            if (recent.rowCount) return res.json({ success: true, message: genericMessage });
+            if (recent.rowCount) {
+                console.info(`[PasswordReset] Request throttled for user id ${user.id}.`);
+                return res.json({ success: true, message: genericMessage });
+            }
 
             const baseUrl = process.env.APP_URL || process.env.RENDER_EXTERNAL_URL ||
                 (process.env.NODE_ENV === 'production' ? '' : `${req.protocol}://${req.get('host')}`);
@@ -77,7 +83,9 @@ router.all('/', async (req, res) => {
 
             try {
                 const mailResult = await sendMail(user.email, user.full_name, 'NovaShop: зміна пароля', html);
-                if (!mailResult?.messageId || mailResult.simulated) {
+                if (mailResult?.messageId && !mailResult.simulated) {
+                    console.info(`[PasswordReset] Mail provider accepted the message for user id ${user.id}.`);
+                } else {
                     await db.query('UPDATE password_reset_tokens SET used_at = now() WHERE token_hash = $1', [tokenHash]);
                     console.error('Password reset email was not delivered; configure SMTP, Brevo, or Resend.');
                 }
