@@ -3,6 +3,11 @@
 
 DO $$
 BEGIN
+    IF NOT EXISTS (SELECT 1 FROM categories WHERE id = 1) THEN
+        RAISE NOTICE 'Пропущено 023: базові категорії ще не завантажені (будуть додані через db:seed)';
+        RETURN;
+    END IF;
+
     INSERT INTO users (id, full_name, email, password_hash, role, phone, city, address, created_at, settings)
     VALUES (91, 'Apple Store Україна', 'apple.ukraine.official@gmail.com', '$2b$10$QqiXKR4S3LGZv8.7znP/EueoW3.HwZQnGZ.jnqAVvDSbH6v0zleo6', 'seller', '+380800300390', 'Київ', 'просп. Перемоги, 2, БЦ "Olympic"', '2026-11-19T09:00:00+02:00'::timestamptz, '{"currency":"UAH","language":"uk","notifications_order":true,"notifications_promo":true}'::jsonb)
     ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name, role = EXCLUDED.role, phone = EXCLUDED.phone;

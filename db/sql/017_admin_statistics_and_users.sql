@@ -210,8 +210,10 @@ BEGIN
     SELECT id INTO v_yulia_id FROM users WHERE email = 'yulia.savchenko@gmail.com';
     SELECT id INTO v_taras_id FROM users WHERE email = 'taras.lysenko@gmail.com';
 
-    -- Якщо замовлення вже додані, не дублюємо
-    IF NOT EXISTS (SELECT 1 FROM orders WHERE buyer_id = v_olena_id) THEN
+    -- Якщо замовлення вже додані або базові товари ще не завантажені (чиста БД перед db:seed), пропускаємо
+    IF EXISTS (SELECT 1 FROM products WHERE id = 1)
+       AND EXISTS (SELECT 1 FROM products WHERE id = 36)
+       AND NOT EXISTS (SELECT 1 FROM orders WHERE buyer_id = v_olena_id) THEN
 
         -- Замовлення 1 (Олена Коваленко, 25 днів тому, Доставлено: парфуми та косметика)
         INSERT INTO orders (buyer_id, status, created_at, customer_data)

@@ -3,6 +3,11 @@
 
 DO $$
 BEGIN
+    IF NOT EXISTS (SELECT 1 FROM categories WHERE id = 1) THEN
+        RAISE NOTICE 'Пропущено 021: базові категорії ще не завантажені (будуть додані через db:seed)';
+        RETURN;
+    END IF;
+
     -- 1. Користувачі (продавці та покупці)
     INSERT INTO users (id, full_name, email, password_hash, role, phone, city, address, created_at, settings)
     VALUES (71, 'Тарас Мельник', 'taras.melnyk.craft@gmail.com', '$2b$10$QqiXKR4S3LGZv8.7znP/EueoW3.HwZQnGZ.jnqAVvDSbH6v0zleo6', 'seller', '+380673412589', 'Львів', 'вул. Вірменська, 19, кв. 4', '2026-11-19T10:15:00+02:00'::timestamptz, '{"currency":"UAH","language":"uk","notifications_order":true,"notifications_promo":true}'::jsonb)

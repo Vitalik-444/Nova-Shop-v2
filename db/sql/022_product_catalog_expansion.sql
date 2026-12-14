@@ -3,6 +3,11 @@
 
 DO $$
 BEGIN
+    IF NOT EXISTS (SELECT 1 FROM categories WHERE id = 1) OR NOT EXISTS (SELECT 1 FROM users WHERE id = 2) THEN
+        RAISE NOTICE 'Пропущено 022: базові дані ще не завантажені (будуть додані через db:seed)';
+        RETURN;
+    END IF;
+
     INSERT INTO products (id, seller_id, category_id, title, description, price, stock, attributes, created_at)
     VALUES (205, 2, 1, 'MAC Matte Lipstick Ruby Woo', 'The MAC Ruby Woo is an iconic matte red lipstick with intense pigmentation and long-lasting wear up to 8 hours. A cult classic loved worldwide.', 22.99, 95, '{"sku":"BEA-MAC-205","brand":"MAC Cosmetics","images":["https://cdn.dummyjson.com/product-images/beauty/red-lipstick/1.webp"],"rating":4.7,"weight":4,"title_uk":"Матова помада MAC Ruby Woo","thumbnail":"https://cdn.dummyjson.com/product-images/beauty/red-lipstick/thumbnail.webp","return_policy":"7 days","description_uk":"Культова матова червона помада MAC Ruby Woo — надзвичайно пігментована, стійка до 8 годин. Улюблениця мейкап-артистів по всьому світу.","availability_status":"In Stock","discount_percentage":8,"shipping_information":"Ships in 1-2 business days","warranty_information":"No return on opened cosmetics"}'::jsonb, '2026-11-19T08:00:00+02:00'::timestamptz)
     ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description, price = EXCLUDED.price, stock = EXCLUDED.stock, attributes = EXCLUDED.attributes;
