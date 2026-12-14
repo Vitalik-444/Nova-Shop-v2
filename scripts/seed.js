@@ -9,6 +9,40 @@ require('dotenv').config();
 const FILE = path.join(__dirname, '..', 'db', 'seed', 'data.sql');
 const DATA_TABLES = ['user_viewed_products', 'order_items', 'orders', 'product_reviews', 'user_cart', 'user_favorites', 'products', 'categories', 'users'];
 const SERIAL = ['users', 'categories', 'products', 'orders', 'product_reviews'];
+const SQL_DIR = path.join(__dirname, '..', 'db', 'sql');
+
+function getSeedRows(table) {
+    const sql = fs.readFileSync(FILE, 'utf8');
+    const pattern = new RegExp(`INSERT INTO ${table} SELECT \\* FROM jsonb_populate_recordset\\(NULL::${table}, \\$seed\\$([\\s\\S]*?)\\$seed\\$::jsonb\\);`);
+    const match = sql.match(pattern);
+    if (!match) throw new Error(`Не знайдено дані таблиці ${table} у seed-файлі`);
+    return JSON.parse(match[1]);
+}
+
+async function restoreCatalog(client) {
+    // Restore the reference rows first, preserving every existing account.
+    for (const table of ['users', 'categories']) {
+        const rows = getSeedRows(table);
+        await client.query(
+            `INSERT INTO ${table} SELECT * FROM jsonb_populate_recordset(NULL::${table}, $1::jsonb) ON CONFLICT DO NOTHING`,
+            [JSON.stringify(rows)]
+        );
+    }
+
+    const products = getSeedRows('products');
+    await client.query(
+        'INSERT INTO products SELECT * FROM jsonb_populate_recordset(NULL::products, $1::jsonb) ON CONFLICT DO NOTHING',
+        [JSON.stringify(products)]
+    );
+
+    // These migrations contain the later catalog rows. Apply only their product
+    // INSERTs; their user/order/review changes are unrelated to catalog repair.
+    for (const version of ['021_community_users_and_products.sql', '022_product_catalog_expansion.sql', '023_brand_sellers_and_extra_products.sql']) {
+        const migration = fs.readFileSync(path.join(SQL_DIR, version), 'utf8');
+        const statements = migration.match(/INSERT INTO products\s*\([\s\S]*?ON CONFLICT \(id\) DO UPDATE SET[^;]*;/gi) || [];
+        for (const statement of statements) await client.query(statement);
+    }
+}
 
 (async () => {
     if (!fs.existsSync(FILE)) throw new Error(`Нет файла ${path.relative(process.cwd(), FILE)}. Создайте его: npm run db:export-seed`);
@@ -49,7 +83,26 @@ const SERIAL = ['users', 'categories', 'products', 'orders', 'product_reviews'];
                 ) AS has_data
             `);
             if (check.rows[0].has_data) {
-                console.log("[Seed] База даних уже містить дані. Автоматичне завантаження пропущено.");
+                const catalog = await client.query('SELECT count(*)::int AS products FROM products');
+                if (catalog.rows[0].products > 0) {
+                    console.log("[Seed] Каталог уже є. Автоматичне завантаження пропущено.");
+                    await client.end();
+                    return;
+                }
+
+                await client.query('BEGIN');
+                try {
+                    await restoreCatalog(client);
+                    for (const table of ['users', 'categories']) {
+                        await client.query(`SELECT setval(pg_get_serial_sequence('${table}','id'), COALESCE((SELECT max(id) FROM ${table}), 1), true)`);
+                    }
+                    await client.query("SELECT setval(pg_get_serial_sequence('products','id'), COALESCE((SELECT max(id) FROM products), 1), true)");
+                    await client.query('COMMIT');
+                    console.log('[Seed] Каталог товарів і категорій відновлено; інші дані збережено.');
+                } catch (error) {
+                    await client.query('ROLLBACK').catch(() => {});
+                    throw error;
+                }
                 await client.end();
                 return;
             }
