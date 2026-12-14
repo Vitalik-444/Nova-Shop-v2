@@ -1,4 +1,4 @@
-const FALLBACK_IMAGE = "/images/product-placeholder.svg";
+const FALLBACK_IMAGE = "/images/product-placeholder.png";
 
 export default function ProductImage({ src, ...props }) {
   return (
