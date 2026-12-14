@@ -90,7 +90,7 @@ router.all('/', async (req, res) => {
                 WHERE created_at < now() - interval '2 days'
             `);
 
-            const resetUrl = `${baseUrl.replace(/\/+$/, '')}/reset-password?token=${token}`;
+            const resetUrl = `${baseUrl.replace(/\/+$/, '')}/#/reset-password?token=${token}`;
             const isEn = (user.settings && user.settings.language === 'en');
             const subject = isEn ? 'NovaShop: Password Reset' : 'NovaShop: зміна пароля';
             const html = isEn ? `
