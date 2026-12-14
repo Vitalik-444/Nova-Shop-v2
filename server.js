@@ -1,4 +1,5 @@
 const express = require('express');
+const fs = require('fs');
 const path = require('path');
 const session = require('express-session');
 const cors = require('cors');
@@ -7,6 +8,8 @@ require('dotenv').config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 const isProd = process.env.NODE_ENV === 'production';
+const builtFrontendDir = path.join(__dirname, 'dist');
+const frontendDir = fs.existsSync(path.join(builtFrontendDir, 'index.html')) ? builtFrontendDir : __dirname;
 
 if (isProd) {
     app.set('trust proxy', 1);
@@ -41,7 +44,7 @@ app.use(session({
 }));
 
 // Статика фронтенду: лише зібраний бандл і картинки (а не весь каталог проєкту з .env і кодом сервера)
-app.use('/assets', express.static(path.join(__dirname, 'assets')));
+app.use('/assets', express.static(path.join(frontendDir, 'assets')));
 app.use('/images', express.static(path.join(__dirname, 'images')));
 app.use('/js', express.static(path.join(__dirname, 'js')));
 app.use('/css', express.static(path.join(__dirname, 'css')));
@@ -52,7 +55,7 @@ app.get('/favicon.svg', (req, res) => res.sendFile(path.join(__dirname, 'images'
 app.get('/favicon-32.png', (req, res) => res.sendFile(path.join(__dirname, 'images', 'favicon-32.png')));
 app.get('/apple-touch-icon.png', (req, res) => res.sendFile(path.join(__dirname, 'images', 'apple-touch-icon.png')));
 
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get('/', (req, res) => res.sendFile(path.join(frontendDir, 'index.html')));
 
 // API Routes (URL збережені, щоб фронтенд працював без змін)
 app.use('/api/assistant', require('./server/routes/assistant'));
@@ -72,7 +75,7 @@ app.use((req, res, next) => {
     if (req.path.startsWith('/api/')) {
         return res.status(404).json({ error: 'Endpoint not found' });
     }
-    res.sendFile(path.join(__dirname, 'index.html'));
+    res.sendFile(path.join(frontendDir, 'index.html'));
 });
 
 // Start server

@@ -69,7 +69,12 @@ export default function Catalog() {
   }, [urlQuery, category, brand, debouncedPrice.min, debouncedPrice.max, filters.rating, filters.seller, filters.discount, filters.stock, sort]);
 
   useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  useEffect(() => {
     let cancelled = false;
+    setLoading(true);
     const minUsd = debouncedPrice.min !== "" ? (Number(debouncedPrice.min) / rate).toFixed(4) : "";
     const maxUsd = debouncedPrice.max !== "" ? (Number(debouncedPrice.max) / rate).toFixed(4) : "";
 

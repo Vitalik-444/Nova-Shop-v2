@@ -121,6 +121,7 @@ router.all('/', async (req, res) => {
             }
 
             const whereSql = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+            const filterParams = [...params];
 
             params.push(pageSize);
             const limitIdx = params.length;
@@ -131,8 +132,7 @@ router.all('/', async (req, res) => {
                 SELECT p.id, p.title, p.description, p.price, p.stock, p.attributes,
                        c.name AS category, u.full_name AS seller,
                        COALESCE(rs.cnt, 0) AS review_count, COALESCE(rs.sum, 0) AS rating_sum,
-                       ${ratingExpr} AS rating_calc,
-                       COUNT(*) OVER()::int AS total_count
+                       ${ratingExpr} AS rating_calc
                 FROM products p
                 JOIN categories c ON c.id = p.category_id
                 JOIN users u ON u.id = p.seller_id
@@ -144,8 +144,21 @@ router.all('/', async (req, res) => {
                 ORDER BY ${orderBySql}
                 LIMIT $${limitIdx} OFFSET $${offsetIdx}`;
 
-            const { rows } = await db.query(queryText, params);
-            const total = rows.length ? Number(rows[0].total_count) : 0;
+            const [{ rows }, { rows: countRows }] = await Promise.all([
+                db.query(queryText, params),
+                db.query(`
+                    SELECT COUNT(*)::int AS total
+                    FROM products p
+                    JOIN categories c ON c.id = p.category_id
+                    JOIN users u ON u.id = p.seller_id
+                    LEFT JOIN (
+                        SELECT product_id, COUNT(*) AS cnt, SUM(rating) AS sum
+                        FROM product_reviews GROUP BY product_id
+                    ) rs ON rs.product_id = p.id
+                    ${whereSql}
+                `, filterParams)
+            ]);
+            const total = Number(countRows[0]?.total || 0);
             const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
             let facets;

@@ -20,26 +20,27 @@ function getSeedRows(table) {
 }
 
 async function restoreCatalog(client) {
-    // Restore seller IDs required by the catalog, without replacing accounts
-    // that already exist or failing when a seed email was reused.
-    for (const user of getSeedRows('users')) {
-        const existingId = await client.query('SELECT 1 FROM users WHERE id = $1', [user.id]);
-        if (existingId.rowCount) continue;
-        const emailInUse = await client.query('SELECT 1 FROM users WHERE email = $1', [user.email]);
-        if (emailInUse.rowCount) user.email = `catalog-seed-${user.id}@novashop.invalid`;
-        await client.query(
-            'INSERT INTO users SELECT * FROM jsonb_populate_record(NULL::users, $1::jsonb) ON CONFLICT DO NOTHING',
-            [JSON.stringify(user)]
-        );
-    }
-
     const categories = getSeedRows('categories');
     await client.query(
         'INSERT INTO categories SELECT * FROM jsonb_populate_recordset(NULL::categories, $1::jsonb) ON CONFLICT DO NOTHING',
         [JSON.stringify(categories)]
     );
 
+    const sellerRows = (await client.query('SELECT id FROM users ORDER BY CASE WHEN role = \'seller\' THEN 0 ELSE 1 END, id')).rows;
+    const existingSellers = new Set(sellerRows.map(row => Number(row.id)));
+    const fallbackSellerId = Number(sellerRows[0]?.id);
+    if (!Number.isFinite(fallbackSellerId)) {
+        throw new Error('Немає жодного користувача для прив’язки товарів. Каталог не відновлено.');
+    }
+
     const products = getSeedRows('products');
+    let remappedSellers = 0;
+    for (const product of products) {
+        if (!existingSellers.has(Number(product.seller_id))) {
+            product.seller_id = fallbackSellerId;
+            remappedSellers++;
+        }
+    }
     await client.query(
         'INSERT INTO products SELECT * FROM jsonb_populate_recordset(NULL::products, $1::jsonb) ON CONFLICT DO NOTHING',
         [JSON.stringify(products)]
@@ -50,8 +51,16 @@ async function restoreCatalog(client) {
     for (const version of ['021_community_users_and_products.sql', '022_product_catalog_expansion.sql', '023_brand_sellers_and_extra_products.sql']) {
         const migration = fs.readFileSync(path.join(SQL_DIR, version), 'utf8');
         const statements = migration.match(/INSERT INTO products\s*\([\s\S]*?ON CONFLICT \(id\) DO UPDATE SET[^;]*;/gi) || [];
-        for (const statement of statements) await client.query(statement);
+        for (let statement of statements) {
+            const values = statement.match(/VALUES\s*\((\d+)\s*,\s*(\d+)/i);
+            if (values && !existingSellers.has(Number(values[2]))) {
+                statement = statement.replace(/(VALUES\s*\(\s*\d+\s*,\s*)\d+/i, (_match, prefix) => `${prefix}${fallbackSellerId}`);
+                remappedSellers++;
+            }
+            await client.query(statement);
+        }
     }
+    return { remappedSellers };
 }
 
 (async () => {
@@ -79,45 +88,39 @@ async function restoreCatalog(client) {
     const isTruncate = process.argv.includes('--truncate');
 
     if (isAuto) {
-        try {
-            // Auto mode is for first-time initialization only. Never infer that a
-            // live database is disposable from a particular product ID marker.
-            const check = await client.query(`
-                SELECT EXISTS (
-                    SELECT 1 FROM users
-                    UNION ALL SELECT 1 FROM categories
-                    UNION ALL SELECT 1 FROM products
-                    UNION ALL SELECT 1 FROM orders
-                    UNION ALL SELECT 1 FROM product_reviews
-                    LIMIT 1
-                ) AS has_data
-            `);
-            if (check.rows[0].has_data) {
-                const catalog = await client.query('SELECT count(*)::int AS products FROM products');
-                if (catalog.rows[0].products > 0) {
-                    console.log("[Seed] Каталог уже є. Автоматичне завантаження пропущено.");
-                    await client.end();
-                    return;
-                }
-
-                await client.query('BEGIN');
-                try {
-                    await restoreCatalog(client);
-                    for (const table of ['users', 'categories']) {
-                        await client.query(`SELECT setval(pg_get_serial_sequence('${table}','id'), COALESCE((SELECT max(id) FROM ${table}), 1), true)`);
-                    }
-                    await client.query("SELECT setval(pg_get_serial_sequence('products','id'), COALESCE((SELECT max(id) FROM products), 1), true)");
-                    await client.query('COMMIT');
-                    console.log('[Seed] Каталог товарів і категорій відновлено; інші дані збережено.');
-                } catch (error) {
-                    await client.query('ROLLBACK').catch(() => {});
-                    throw error;
-                }
+        // Never infer that a live database is disposable from a product ID marker.
+        const check = await client.query(`
+            SELECT EXISTS (
+                SELECT 1 FROM users
+                UNION ALL SELECT 1 FROM categories
+                UNION ALL SELECT 1 FROM products
+                UNION ALL SELECT 1 FROM orders
+                UNION ALL SELECT 1 FROM product_reviews
+                LIMIT 1
+            ) AS has_data
+        `);
+        if (check.rows[0].has_data) {
+            const catalog = await client.query('SELECT count(*)::int AS products FROM products');
+            if (catalog.rows[0].products > 0) {
+                console.log('[Seed] Каталог уже є. Автоматичне завантаження пропущено.');
                 await client.end();
                 return;
             }
-        } catch (e) {
-            // Таблиці можуть бути порожніми або відсутніми
+
+            await client.query('BEGIN');
+            try {
+                const { remappedSellers } = await restoreCatalog(client);
+                await client.query("SELECT setval(pg_get_serial_sequence('categories','id'), COALESCE((SELECT max(id) FROM categories), 1), true)");
+                await client.query("SELECT setval(pg_get_serial_sequence('products','id'), COALESCE((SELECT max(id) FROM products), 1), true)");
+                await client.query('COMMIT');
+                console.log(`[Seed] Каталог відновлено; інші дані збережено. Переприв’язано продавців: ${remappedSellers}.`);
+            } catch (error) {
+                await client.query('ROLLBACK').catch(() => {});
+                await client.end();
+                throw error;
+            }
+            await client.end();
+            return;
         }
     }
 

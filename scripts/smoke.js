@@ -25,6 +25,14 @@ function client() {
     console.log('Каталог');
     const list = await u('products', 'list');
     ok(list.success && list.products.length > 0, `products.list: ${list.products?.length} товарів`);
+    const pageOne = await u('products', 'list', { query: '&page=1&pageSize=12' });
+    const pageTwo = await u('products', 'list', { query: '&page=2&pageSize=12' });
+    ok(pageOne.success && pageOne.products.length === 12 && pageOne.total > 12, 'пагінація: перша сторінка і загальна кількість');
+    ok(pageTwo.success && pageTwo.products.length > 0 && !pageOne.products.some(a => pageTwo.products.some(b => a.id === b.id)), 'пагінація: наступна сторінка без повторів');
+    const outOfRange = await u('products', 'list', { query: '&page=999&pageSize=12' });
+    ok(outOfRange.success && outOfRange.total === pageOne.total && outOfRange.products.length === 0, 'пагінація: total зберігається для порожньої сторінки');
+    const search = await u('products', 'list', { query: `&q=${encodeURIComponent(pageOne.products[0]?.title || '')}&page=1&pageSize=12` });
+    ok(search.success && search.total > 0 && search.products.some(x => x.id === pageOne.products[0]?.id), 'пошук знаходить товар за назвою');
     const p = list.products.find(x => x.stock >= 2) || list.products[0];
     const keys = ['id','title','price','category','discountPercentage','rating','reviewsCount','stock','brand','seller','thumbnail','images'];
     ok(keys.every(k => k in p), 'форма товару збігається з контрактом фронтенду');
