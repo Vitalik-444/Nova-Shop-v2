@@ -5,6 +5,7 @@ import { getCategories, getProductsCached } from "../api";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import ProductRow from "../components/ProductRow";
 import Skeletons from "../components/Skeleton";
+import ProductImage from "../components/ProductImage";
 
 const ADVANTAGES = [
   ["fa-truck-fast", "fastDelivery", "deliveryUkraine"],
@@ -91,7 +92,7 @@ function Hero({ products }) {
                 </div>
               </div>
               <div className="nv-slide-art">
-                <img src={slide.image} alt="" loading={slideIndex === 0 ? "eager" : "lazy"} />
+                <ProductImage src={slide.image} alt="" loading={slideIndex === 0 ? "eager" : "lazy"} />
               </div>
             </div>
           ))}

@@ -14,6 +14,7 @@ import {
 } from "../api";
 import { formatOrderDate } from "../utils/format";
 import { ORDER_STATUS_LABELS } from "./Orders";
+import ProductImage from "../components/ProductImage";
 
 function AdminStats() {
   const { t, formatPrice } = useApp();
@@ -220,7 +221,7 @@ function AdminStats() {
                   <tr key={p.id}>
                     <td>
                       <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                        {p.thumbnail && <img src={p.thumbnail} alt="" className="admin-thumb" style={{ width: "36px", height: "36px", objectFit: "contain" }} />}
+                        <ProductImage src={p.thumbnail} alt="" className="admin-thumb" style={{ width: "36px", height: "36px", objectFit: "contain" }} />
                         <div>
                           <strong>{p.title}</strong>
                           <div className="admin-muted">{formatPrice(p.price)}</div>
@@ -259,7 +260,7 @@ function AdminStats() {
                     <tr key={p.id}>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                          {p.thumbnail && <img src={p.thumbnail} alt="" className="admin-thumb" style={{ width: "30px", height: "30px", objectFit: "contain" }} />}
+                          <ProductImage src={p.thumbnail} alt="" className="admin-thumb" style={{ width: "30px", height: "30px", objectFit: "contain" }} />
                           <span style={{ fontSize: "13px" }}>{p.title}</span>
                         </div>
                       </td>
@@ -538,7 +539,7 @@ function AdminProducts() {
             )}
             {products && products.map(product => (
               <tr key={product.id}>
-                <td><img src={product.thumbnail} alt="" className="admin-thumb" /></td>
+                <td><ProductImage src={product.thumbnail} alt="" className="admin-thumb" /></td>
                 <td>{tProduct(product)}</td>
                 <td>{tCategory(product.category)}</td>
                 <td>
