@@ -36,9 +36,20 @@ const SERIAL = ['users', 'categories', 'products', 'orders', 'product_reviews'];
 
     if (isAuto) {
         try {
-            const check = await client.query("SELECT 1 FROM products WHERE id >= 321 LIMIT 1");
-            if (check.rowCount > 0) {
-                console.log("[Seed] База даних уже містить оригінальні та авторські товари NovaShop. Пропуск завантаження.");
+            // Auto mode is for first-time initialization only. Never infer that a
+            // live database is disposable from a particular product ID marker.
+            const check = await client.query(`
+                SELECT EXISTS (
+                    SELECT 1 FROM users
+                    UNION ALL SELECT 1 FROM categories
+                    UNION ALL SELECT 1 FROM products
+                    UNION ALL SELECT 1 FROM orders
+                    UNION ALL SELECT 1 FROM product_reviews
+                    LIMIT 1
+                ) AS has_data
+            `);
+            if (check.rows[0].has_data) {
+                console.log("[Seed] База даних уже містить дані. Автоматичне завантаження пропущено.");
                 await client.end();
                 return;
             }

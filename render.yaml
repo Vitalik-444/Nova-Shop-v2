@@ -4,7 +4,9 @@ services:
     runtime: node
     plan: free
     buildCommand: npm install && npm run build
-    startCommand: node scripts/migrate.js && node scripts/seed.js --auto && npm start
+    # Migrations are safe to run on every start; the snapshot seed is a one-time
+    # local/initialization tool and must not truncate a live production database.
+    startCommand: node scripts/migrate.js && npm start
     envVars:
       - key: NODE_ENV
         value: production
