@@ -55,20 +55,20 @@ async function ensureAppRole(client, dbName) {
 
 (async () => {
     const dbName = await ensureDatabase();
-    const client = new Client({ connectionString: url, ssl });
-
-    let connected = false;
+    let client = null;
     for (let attempt = 1; attempt <= 15; attempt++) {
+        const attemptClient = new Client({ connectionString: url, ssl });
         try {
-            await client.connect();
-            connected = true;
+            await attemptClient.connect();
+            client = attemptClient;
             break;
         } catch (err) {
+            await attemptClient.end().catch(() => {});
             console.log(`[Migrate] Очікування бази даних (спроба ${attempt}/15): ${err.message}`);
             await new Promise(r => setTimeout(r, 3000));
         }
     }
-    if (!connected) throw new Error("Не вдалося підключитися до бази даних після 15 спроб");
+    if (!client) throw new Error("Не вдалося підключитися до бази даних після 15 спроб");
 
     try {
         let hasAppUser = false;

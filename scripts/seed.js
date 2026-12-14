@@ -16,20 +16,20 @@ const SERIAL = ['users', 'categories', 'products', 'orders', 'product_reviews'];
     const ssl = (connectionString && !connectionString.includes('localhost') && !connectionString.includes('127.0.0.1'))
         ? { rejectUnauthorized: false }
         : false;
-    const client = new Client({ connectionString, ssl });
-
-    let connected = false;
+    let client = null;
     for (let attempt = 1; attempt <= 15; attempt++) {
+        const attemptClient = new Client({ connectionString, ssl });
         try {
-            await client.connect();
-            connected = true;
+            await attemptClient.connect();
+            client = attemptClient;
             break;
         } catch (err) {
+            await attemptClient.end().catch(() => {});
             console.log(`[Seed] Очікування бази даних (спроба ${attempt}/15): ${err.message}`);
             await new Promise(r => setTimeout(r, 3000));
         }
     }
-    if (!connected) throw new Error("Не вдалося підключитися до бази даних після 15 спроб");
+    if (!client) throw new Error("Не вдалося підключитися до бази даних після 15 спроб");
 
     const isAuto = process.argv.includes('--auto');
     const isTruncate = process.argv.includes('--truncate');
