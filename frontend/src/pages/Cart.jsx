@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { getProductsCached } from "../api";
 import ProductCard from "../components/ProductCard";
+import ProductImage from "../components/ProductImage";
 
 export default function Cart() {
   const { t, tProduct, tCategory, formatPrice, cart, changeQuantity, removeFromCart } = useApp();
@@ -48,7 +49,7 @@ export default function Cart() {
             {cart.map(item => (
               <div className="nv-cart-item" key={item.id}>
                 <Link to={`/product/${item.id}`} className="nv-cart-img">
-                  <img src={item.thumbnail} alt={tProduct(item)} loading="lazy" />
+                  <ProductImage src={item.thumbnail} alt={tProduct(item)} loading="lazy" />
                 </Link>
                 <div className="nv-cart-info">
                   <span className="nv-card-meta">{tCategory(item.category)}</span>

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import Stars from "./Stars";
+import ProductImage from "./ProductImage";
 
 export default function QuickView({ product, onClose }) {
   const { t, tProduct, tCategory, tDescription, formatPrice, addToCart, toggleFavorite, isFavorite } = useApp();
@@ -32,7 +33,7 @@ export default function QuickView({ product, onClose }) {
           <i className="fa-solid fa-xmark"></i>
         </button>
         <div className="nv-modal-media">
-          <img src={product.thumbnail} alt={title} />
+          <ProductImage src={product.thumbnail} alt={title} />
         </div>
         <div className="nv-modal-body">
           <span className="nv-card-meta">{tCategory(product.category)}</span>

@@ -4,6 +4,7 @@ import { useApp } from "../context/AppContext";
 import { addProduct, deleteMyProduct, getCategories, getMyProducts, getOrders, updateProductDiscount } from "../api";
 import SettingsView from "../components/SettingsView";
 import ViewedProductsView from "../components/ViewedProductsView";
+import ProductImage from "../components/ProductImage";
 
 const EMPTY_FORM = {
   title: "",
@@ -478,13 +479,10 @@ export default function Profile({ defaultTab = "overview" }) {
 
                     {myProducts && myProducts.map(product => (
                       <div className="seller-product-card" key={product.id}>
-                        <img
-                          src={product.thumbnail || "images/banner.png"}
+                        <ProductImage
+                          src={product.thumbnail}
                           alt={tProduct(product)}
                           className="seller-product-img"
-                          onError={event => {
-                            event.currentTarget.src = "images/banner.png";
-                          }}
                         />
                         <div className="seller-product-body">
                           <div className="product-seller-badge">

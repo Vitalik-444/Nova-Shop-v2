@@ -5,6 +5,7 @@ import { getProduct, getProductsCached, getProductReviews, submitProductReview }
 import { translateMetaText } from "../i18n/productTranslations";
 import Stars from "../components/Stars";
 import ProductRow from "../components/ProductRow";
+import ProductImage from "../components/ProductImage";
 
 function RatingInput({ value, onSelect }) {
   const { t } = useApp();
@@ -125,7 +126,7 @@ function GalleryLightbox({ images, currentIndex, title, onClose, onSelectIndex }
           )}
 
           <div className="nv-lightbox-img-wrap">
-            <img src={images[currentIndex]} alt={title} className="nv-lightbox-img" />
+            <ProductImage src={images[currentIndex]} alt={title} className="nv-lightbox-img" />
           </div>
 
           {images.length > 1 && (
@@ -144,7 +145,7 @@ function GalleryLightbox({ images, currentIndex, title, onClose, onSelectIndex }
                 className={`nv-lightbox-thumb ${idx === currentIndex ? "active" : ""}`}
                 onClick={() => onSelectIndex(idx)}
               >
-                <img src={img} alt="" />
+                <ProductImage src={img} alt="" />
               </button>
             ))}
           </div>
@@ -417,7 +418,7 @@ export default function Product() {
 
               {/* Main Image Stage */}
               <div className="nv-gallery-stage" onClick={() => setLightboxOpen(true)}>
-                <img
+                <ProductImage
                   src={images[imageIndex]}
                   alt={title}
                   className="nv-gallery-hero-img"
@@ -469,7 +470,7 @@ export default function Product() {
                     className={`nv-gallery-thumb-item ${index === imageIndex ? "is-active" : ""}`}
                     onClick={() => setImageIndex(index)}
                   >
-                    <img src={image} alt={`${title} view ${index + 1}`} loading="lazy" />
+                    <ProductImage src={image} alt={`${title} view ${index + 1}`} loading="lazy" />
                   </button>
                 ))}
               </div>

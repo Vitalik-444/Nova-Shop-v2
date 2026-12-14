@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { createOrder } from "../api";
 import { isValidPhone, formatPhoneNumber } from "../utils/format";
+import ProductImage from "../components/ProductImage";
 
 const EMPTY_FORM = {
   name: "",
@@ -371,7 +372,7 @@ export default function Checkout() {
             <div className="nv-summary-items">
               {cart.map(item => (
                 <div className="nv-summary-item" key={item.id}>
-                  <img src={item.thumbnail} alt="" loading="lazy" />
+                  <ProductImage src={item.thumbnail} alt="" loading="lazy" />
                   <div>
                     <span>{tProduct(item)}</span>
                     <small className="nv-muted">{item.quantity} {t("nvPcs")}</small>

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import Stars from "./Stars";
 import QuickView from "./QuickView";
+import ProductImage from "./ProductImage";
 
 export default function ProductCard({ product, variant = "full", layout = "grid" }) {
   const { t, tProduct, tCategory, tDescription, formatPrice, isFavorite, toggleFavorite, addToCart } = useApp();
@@ -18,7 +19,7 @@ export default function ProductCard({ product, variant = "full", layout = "grid"
     <article className={`nv-card${layout === "list" ? " nv-card-list" : ""}`}>
       <div className="nv-card-media">
         <Link to={link} className="nv-card-imglink" tabIndex={-1} aria-hidden="true">
-          <img src={product.thumbnail} alt={title} loading="lazy" decoding="async" width="300" height="300" />
+          <ProductImage src={product.thumbnail} alt={title} loading="lazy" decoding="async" width="300" height="300" />
         </Link>
         {discount > 0 && <span className="nv-badge">{t("nvDiscount", { n: discount })}</span>}
         <button

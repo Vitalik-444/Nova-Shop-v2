@@ -4,6 +4,7 @@ import { useApp } from "../context/AppContext";
 import { getCategories, getProductsCached } from "../api";
 import { getStorage, setStorage } from "../utils/storage";
 import { getCategoryIcon } from "../utils/categoryIcons";
+import ProductImage from "./ProductImage";
 
 function SearchBox() {
   const { t, tProduct, formatPrice } = useApp();
@@ -145,7 +146,7 @@ function SearchBox() {
                   className={`nv-suggest${index === active ? " active" : ""}`}
                   onClick={() => setOpen(false)}
                 >
-                  <img src={product.thumbnail} alt="" loading="lazy" />
+                  <ProductImage src={product.thumbnail} alt="" loading="lazy" />
                   <span className="nv-suggest-title">{tProduct(product)}</span>
                   <strong>{formatPrice(product.price)}</strong>
                 </Link>
@@ -199,7 +200,7 @@ function MiniCart() {
                 {cart.map(item => (
                   <div className="nv-minicart-item" key={item.id}>
                     <Link to={`/product/${item.id}`}>
-                      <img src={item.thumbnail} alt="" />
+                      <ProductImage src={item.thumbnail} alt="" />
                     </Link>
                     <div className="nv-minicart-info">
                       <Link to={`/product/${item.id}`} className="nv-minicart-title">{tProduct(item)}</Link>
