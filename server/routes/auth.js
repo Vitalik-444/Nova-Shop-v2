@@ -28,6 +28,22 @@ router.all('/', async (req, res) => {
     const body = req.body || {};
 
     try {
+        if (action === 'verify-reset-token') {
+            const token = typeof (req.query.token ?? body.token) === 'string'
+                ? (req.query.token ?? body.token).trim().toLowerCase()
+                : '';
+            if (!/^[a-f0-9]{64}$/i.test(token)) {
+                return res.json({ success: true, valid: false });
+            }
+            const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+            const validToken = await db.query(`
+                SELECT 1 FROM password_reset_tokens
+                WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+                LIMIT 1
+            `, [tokenHash]);
+            return res.json({ success: true, valid: validToken.rowCount > 0 });
+        }
+
         if (action === 'request-password-reset') {
             const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
             if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -35,7 +51,10 @@ router.all('/', async (req, res) => {
             }
 
             const genericMessage = 'Якщо акаунт із цією адресою існує, ми надішлемо посилання для зміни пароля.';
-            const { rows } = await db.query('SELECT id, full_name, email FROM users WHERE email = $1 LIMIT 1', [email]);
+            const { rows } = await db.query(
+                'SELECT id, full_name, email, settings FROM users WHERE LOWER(email) = $1 LIMIT 1',
+                [email]
+            );
             const user = rows[0];
             if (!user) {
                 console.info('[PasswordReset] No account matched the request.');
@@ -44,7 +63,7 @@ router.all('/', async (req, res) => {
 
             const recent = await db.query(`
                 SELECT 1 FROM password_reset_tokens
-                WHERE user_id = $1 AND created_at > now() - interval '5 minutes'
+                WHERE user_id = $1 AND used_at IS NULL AND created_at > now() - interval '5 minutes'
                 LIMIT 1
             `, [user.id]);
             if (recent.rowCount) {
@@ -55,7 +74,7 @@ router.all('/', async (req, res) => {
             const baseUrl = process.env.APP_URL || process.env.RENDER_EXTERNAL_URL ||
                 (process.env.NODE_ENV === 'production' ? '' : `${req.protocol}://${req.get('host')}`);
             if (!baseUrl) {
-                console.error('Password reset email not sent: APP_URL is not configured');
+                console.error('Password reset email not sent: APP_URL / RENDER_EXTERNAL_URL is not configured');
                 return res.json({ success: true, message: genericMessage });
             }
 
@@ -72,7 +91,16 @@ router.all('/', async (req, res) => {
             `);
 
             const resetUrl = `${baseUrl.replace(/\/+$/, '')}/reset-password?token=${token}`;
-            const html = `
+            const isEn = (user.settings && user.settings.language === 'en');
+            const subject = isEn ? 'NovaShop: Password Reset' : 'NovaShop: зміна пароля';
+            const html = isEn ? `
+                <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e0e0e0;border-radius:12px;background:#ffffff;">
+                    <h2 style="color:#00A046;margin-top:0;">NovaShop — Password Reset</h2>
+                    <p style="font-size:15px;color:#333;">We received a request to reset your account password.</p>
+                    <p style="margin:24px 0;"><a href="${resetUrl}" style="display:inline-block;padding:12px 20px;background:#00A046;color:#fff;text-decoration:none;border-radius:8px;">Set a new password</a></p>
+                    <p style="font-size:14px;color:#555;">This link is valid for 30 minutes and can only be used once. If you did not request this, please ignore this email.</p>
+                </div>
+            ` : `
                 <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e0e0e0;border-radius:12px;background:#ffffff;">
                     <h2 style="color:#00A046;margin-top:0;">NovaShop — зміна пароля</h2>
                     <p style="font-size:15px;color:#333;">Ми отримали запит на зміну пароля вашого акаунта.</p>
@@ -82,15 +110,18 @@ router.all('/', async (req, res) => {
             `;
 
             try {
-                const mailResult = await sendMail(user.email, user.full_name, 'NovaShop: зміна пароля', html);
+                const mailResult = await sendMail(user.email, user.full_name, subject, html);
                 if (mailResult?.messageId && !mailResult.simulated) {
                     console.info(`[PasswordReset] Mail provider accepted the message for user id ${user.id}.`);
                 } else {
-                    await db.query('UPDATE password_reset_tokens SET used_at = now() WHERE token_hash = $1', [tokenHash]);
-                    console.error('Password reset email was not delivered; configure SMTP, Brevo, or Resend.');
+                    await db.query('DELETE FROM password_reset_tokens WHERE token_hash = $1', [tokenHash]);
+                    console.error(
+                        'Password reset email was not delivered:',
+                        mailResult?.error || (mailResult?.simulated ? 'mail provider not configured (simulated)' : 'unknown error')
+                    );
                 }
             } catch (mailError) {
-                await db.query('UPDATE password_reset_tokens SET used_at = now() WHERE token_hash = $1', [tokenHash]).catch(() => {});
+                await db.query('DELETE FROM password_reset_tokens WHERE token_hash = $1', [tokenHash]).catch(() => {});
                 console.error('Password reset email error:', mailError.message);
             }
 

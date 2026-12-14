@@ -143,6 +143,10 @@ export function requestPasswordReset(email) {
   return safe(() => send(`${AUTH_URL}?action=request-password-reset`, { email }), NETWORK_ERROR);
 }
 
+export function verifyResetToken(token) {
+  return safe(() => request(`${AUTH_URL}?action=verify-reset-token&token=${encodeURIComponent(token)}`), { success: false, valid: false });
+}
+
 export function resetPassword(token, newPassword) {
   return safe(() => send(`${AUTH_URL}?action=reset-password`, { token, newPassword }), NETWORK_ERROR);
 }
