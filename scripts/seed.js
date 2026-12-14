@@ -20,14 +20,24 @@ function getSeedRows(table) {
 }
 
 async function restoreCatalog(client) {
-    // Restore the reference rows first, preserving every existing account.
-    for (const table of ['users', 'categories']) {
-        const rows = getSeedRows(table);
+    // Restore seller IDs required by the catalog, without replacing accounts
+    // that already exist or failing when a seed email was reused.
+    for (const user of getSeedRows('users')) {
+        const existingId = await client.query('SELECT 1 FROM users WHERE id = $1', [user.id]);
+        if (existingId.rowCount) continue;
+        const emailInUse = await client.query('SELECT 1 FROM users WHERE email = $1', [user.email]);
+        if (emailInUse.rowCount) user.email = `catalog-seed-${user.id}@novashop.invalid`;
         await client.query(
-            `INSERT INTO ${table} SELECT * FROM jsonb_populate_recordset(NULL::${table}, $1::jsonb) ON CONFLICT DO NOTHING`,
-            [JSON.stringify(rows)]
+            'INSERT INTO users SELECT * FROM jsonb_populate_record(NULL::users, $1::jsonb) ON CONFLICT DO NOTHING',
+            [JSON.stringify(user)]
         );
     }
+
+    const categories = getSeedRows('categories');
+    await client.query(
+        'INSERT INTO categories SELECT * FROM jsonb_populate_recordset(NULL::categories, $1::jsonb) ON CONFLICT DO NOTHING',
+        [JSON.stringify(categories)]
+    );
 
     const products = getSeedRows('products');
     await client.query(
