@@ -1,20 +1,17 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 const FALLBACK_IMAGE = "/images/product-placeholder.png";
 
 export default function ProductImage({ src, ...props }) {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
+  const [failedSrc, setFailedSrc] = useState(null);
+  const showFallback = !src || failedSrc === src;
 
   return (
     <img
       {...props}
-      src={failed || !src ? FALLBACK_IMAGE : src}
+      src={showFallback ? FALLBACK_IMAGE : src}
       onError={() => {
-        if (!failed && src) setFailed(true);
+        if (src && failedSrc !== src) setFailedSrc(src);
       }}
     />
   );
