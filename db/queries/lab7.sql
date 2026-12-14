@@ -70,3 +70,14 @@ WHERE oi.quantity >= 5
   AND (oi.price_at_purchase, oi.order_id, oi.product_id) < (:'cur_p', :'cur_o', :'cur_pr')
 ORDER BY oi.price_at_purchase DESC, oi.order_id DESC, oi.product_id DESC
     LIMIT 50;
+
+-- 8. Мета: серверний пошук каталогу з pg_trgm + фільтром за категорією, ціною та наявністю (міграція 025)
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT p.id, p.title, p.price, p.stock, c.name AS category
+FROM products p
+JOIN categories c ON c.id = p.category_id
+WHERE p.title ILIKE '%phone%'
+  AND p.stock > 0
+  AND p.price BETWEEN 100 AND 1500
+ORDER BY p.price ASC, p.id ASC
+LIMIT 12 OFFSET 0;

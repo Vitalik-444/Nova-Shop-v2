@@ -349,6 +349,52 @@ router.all('/', async (req, res) => {
                 createdAt: o.created_at
             }));
 
+            // 7. Рейтинг продавців у категоріях (CTE + віконні функції DENSE_RANK та SUM OVER)
+            const { rows: sellerRankRows } = await db.query(`
+                WITH seller_cat AS (
+                    SELECT
+                        c.name AS category,
+                        u.id AS seller_id,
+                        u.full_name AS seller_name,
+                        COUNT(DISTINCT o.id)::int AS orders_count,
+                        SUM(oi.quantity)::int AS units_sold,
+                        SUM(oi.quantity * oi.price_at_purchase)::numeric(12,2) AS revenue
+                    FROM order_items oi
+                    JOIN orders o ON o.id = oi.order_id AND o.status <> 'cancelled'
+                    JOIN products p ON p.id = oi.product_id
+                    JOIN categories c ON c.id = p.category_id
+                    JOIN users u ON u.id = p.seller_id
+                    GROUP BY c.name, u.id, u.full_name
+                ),
+                ranked AS (
+                    SELECT
+                        category,
+                        seller_id,
+                        seller_name,
+                        orders_count,
+                        units_sold,
+                        revenue,
+                        DENSE_RANK() OVER (PARTITION BY category ORDER BY revenue DESC, units_sold DESC)::int AS category_rank,
+                        ROUND((revenue / NULLIF(SUM(revenue) OVER (PARTITION BY category), 0)) * 100, 1) AS category_share_pct
+                    FROM seller_cat
+                )
+                SELECT *
+                FROM ranked
+                WHERE category_rank <= 2
+                ORDER BY revenue DESC, category ASC, category_rank ASC
+                LIMIT 12
+            `);
+            const sellerCategoryRanking = sellerRankRows.map(r => ({
+                category: r.category,
+                sellerId: Number(r.seller_id),
+                sellerName: r.seller_name,
+                ordersCount: Number(r.orders_count),
+                unitsSold: Number(r.units_sold),
+                revenue: Number(r.revenue),
+                categoryRank: Number(r.category_rank),
+                categorySharePct: Number(r.category_share_pct) || 0
+            }));
+
             return res.json({
                 success: true,
                 stats: {
@@ -357,7 +403,8 @@ router.all('/', async (req, res) => {
                     topProducts,
                     categorySales,
                     lowStockProducts,
-                    recentOrders
+                    recentOrders,
+                    sellerCategoryRanking
                 }
             });
         }

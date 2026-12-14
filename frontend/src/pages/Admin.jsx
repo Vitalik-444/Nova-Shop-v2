@@ -47,7 +47,7 @@ function AdminStats() {
     );
   }
 
-  const { overview, dailySales, topProducts, categorySales, lowStockProducts } = stats;
+  const { overview, dailySales, topProducts, categorySales, lowStockProducts, sellerCategoryRanking } = stats;
 
   const maxRevenue = Math.max(...(dailySales.map(d => d.revenue)), 1);
 
@@ -276,6 +276,42 @@ function AdminStats() {
           )}
         </div>
       </div>
+
+      {/* 4. Window-function Analytics: Seller Ranking per Category */}
+      {sellerCategoryRanking && sellerCategoryRanking.length > 0 && (
+        <div className="admin-card-box" style={{ marginTop: "20px" }}>
+          <div className="admin-card-title">
+            <span><i className="fa-solid fa-ranking-star" style={{ marginRight: "8px", color: "#8b5cf6" }}></i>Рейтинг продавців у категоріях</span>
+            <span className="admin-card-subtitle">DENSE_RANK() &amp; частка виручки</span>
+          </div>
+          <div className="admin-table-wrap" style={{ boxShadow: "none", border: "1px solid var(--border)" }}>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Продавець</th>
+                  <th>{t("productCategory")}</th>
+                  <th>{t("unitsSold")}</th>
+                  <th>{t("revenue")}</th>
+                  <th style={{ textAlign: "right" }}>Частка в категорії</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sellerCategoryRanking.map((row, idx) => (
+                  <tr key={`${row.category}-${row.sellerId}-${idx}`}>
+                    <td><span className="admin-badge-count">#{row.categoryRank}</span></td>
+                    <td><strong>{row.sellerName}</strong></td>
+                    <td>{row.category}</td>
+                    <td>{row.unitsSold}</td>
+                    <td><strong>{formatPrice(row.revenue)}</strong></td>
+                    <td style={{ textAlign: "right" }}>{row.categorySharePct}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

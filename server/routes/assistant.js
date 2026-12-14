@@ -63,14 +63,9 @@ async function getCategories(lang = 'uk') {
         return categoriesCache.data.map(c => getCategoryTitle(c, lang));
     }
     try {
-        let rows = [];
-        try {
-            const res = await query('SELECT DISTINCT category FROM products WHERE category IS NOT NULL ORDER BY category ASC');
-            rows = res.rows;
-        } catch {
-            const fallbackRes = await query('SELECT DISTINCT name AS category FROM categories ORDER BY name ASC');
-            rows = fallbackRes.rows;
-        }
+        const { rows } = await query(
+            'SELECT DISTINCT c.name AS category FROM categories c JOIN products p ON p.category_id = c.id ORDER BY c.name ASC'
+        );
         const list = rows.map(r => r.category).filter(Boolean);
         categoriesCache = {
             data: list,
@@ -94,10 +89,7 @@ async function search_products(queryText, category, lang = 'uk') {
     if (categorySlug) {
         params.push(categorySlug.toLowerCase());
         const idx = params.length;
-        conditions.push(`(
-            LOWER(COALESCE(p.category, c.name, '')) = $${idx} 
-            OR LOWER(COALESCE(c.name, '')) = $${idx}
-        )`);
+        conditions.push(`LOWER(COALESCE(c.name, '')) = $${idx}`);
     }
 
     let matchScoreSql = '0';
@@ -110,7 +102,7 @@ async function search_products(queryText, category, lang = 'uk') {
             const clause = `(
                 LOWER(p.title) LIKE LOWER($${idx}) 
                 OR LOWER(COALESCE(p.attributes->>'title_uk', '')) LIKE LOWER($${idx})
-                OR LOWER(COALESCE(p.category, c.name, '')) LIKE LOWER($${idx}) 
+                OR LOWER(COALESCE(c.name, '')) LIKE LOWER($${idx}) 
                 OR LOWER(COALESCE(p.description, '')) LIKE LOWER($${idx})
                 OR LOWER(COALESCE(p.attributes->>'description_uk', '')) LIKE LOWER($${idx})
             )`;
@@ -130,7 +122,7 @@ async function search_products(queryText, category, lang = 'uk') {
             p.stock,
             p.attributes,
             COALESCE(p.attributes->>'title_uk', '') AS title_uk,
-            COALESCE(p.category, c.name, 'general') AS category,
+            COALESCE(c.name, 'general') AS category,
             p.price,
             COALESCE(p.description, '') AS description,
             COALESCE(p.attributes->>'description_uk', '') AS description_uk,
@@ -140,7 +132,7 @@ async function search_products(queryText, category, lang = 'uk') {
         LEFT JOIN categories c ON c.id = p.category_id
         LEFT JOIN product_reviews pr ON pr.product_id = p.id
         ${whereSql}
-        GROUP BY p.id, p.title, p.stock, p.category, c.name, p.price, p.description, p.attributes
+        GROUP BY p.id, p.title, p.stock, c.name, p.price, p.description, p.attributes
         ORDER BY match_score DESC, avg_rating DESC, p.price ASC, p.id ASC
         LIMIT 8
     `;
@@ -156,7 +148,7 @@ async function search_products(queryText, category, lang = 'uk') {
                     p.stock,
                     p.attributes,
                     COALESCE(p.attributes->>'title_uk', '') AS title_uk,
-                    COALESCE(p.category, c.name, 'general') AS category,
+                    COALESCE(c.name, 'general') AS category,
                     p.price,
                     COALESCE(p.description, '') AS description,
                     COALESCE(p.attributes->>'description_uk', '') AS description_uk,
@@ -165,8 +157,8 @@ async function search_products(queryText, category, lang = 'uk') {
                 FROM products p
                 LEFT JOIN categories c ON c.id = p.category_id
                 LEFT JOIN product_reviews pr ON pr.product_id = p.id
-                WHERE LOWER(COALESCE(p.category, c.name, '')) = $1
-                GROUP BY p.id, p.title, p.stock, p.category, c.name, p.price, p.description, p.attributes
+                WHERE LOWER(COALESCE(c.name, '')) = $1
+                GROUP BY p.id, p.title, p.stock, c.name, p.price, p.description, p.attributes
                 ORDER BY avg_rating DESC, p.price ASC, p.id ASC
                 LIMIT 8
             `, [categorySlug.toLowerCase()]);
@@ -227,13 +219,13 @@ async function get_product_details(productId) {
     if (!id) return null;
     try {
         const { rows } = await query(`
-            SELECT p.id, p.title, COALESCE(p.category, c.name, '') AS category, p.price, p.stock, p.description, p.attributes,
+            SELECT p.id, p.title, COALESCE(c.name, '') AS category, p.price, p.stock, p.description, p.attributes,
                    COALESCE(ROUND(AVG(pr.rating)::numeric, 1), ROUND(COALESCE((p.attributes->>'rating')::numeric, 0), 1), 0) AS avg_rating
             FROM products p
             LEFT JOIN categories c ON c.id = p.category_id
             LEFT JOIN product_reviews pr ON pr.product_id = p.id
             WHERE p.id = $1
-            GROUP BY p.id, p.title, p.category, c.name, p.price, p.stock, p.description, p.attributes
+            GROUP BY p.id, p.title, c.name, p.price, p.stock, p.description, p.attributes
         `, [id]);
         return rows[0] || null;
     } catch {
@@ -298,7 +290,7 @@ async function get_my_favorites(userId) {
     if (!userId) return [];
     try {
         const { rows } = await query(`
-            SELECT p.id, p.title, p.price, COALESCE(p.category, c.name, '') AS category
+            SELECT p.id, p.title, p.price, COALESCE(c.name, '') AS category
             FROM user_favorites uf
             JOIN products p ON p.id = uf.product_id
             LEFT JOIN categories c ON c.id = p.category_id

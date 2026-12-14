@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApp, CURRENCY_RATES } from "../context/AppContext";
-import { getCategories, getProductsCached } from "../api";
+import { getCategories, searchProducts } from "../api";
 import { getStorage, setStorage } from "../utils/storage";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import ProductCard from "../components/ProductCard";
@@ -11,30 +11,10 @@ const PAGE_SIZE = 12;
 const MAX_PAGE_BUTTONS = 7;
 const RATING_STEPS = [4.5, 4, 3];
 
-// Відображення імен продавців → назва бренду/компанії
-// Усі інші імена → "NovaShop" (оригінальний асортимент магазину)
-const SELLER_GROUP_MAP = {
-  // Компанії (IDs 91-96)
-  "Apple Ukraine":           "Apple Ukraine",
-  "Nike Ukraine Official":   "Nike Ukraine",
-  "Samsung Electronics UA":  "Samsung Electronics",
-  "L'Oréal Paris Ukraine":   "L'Oréal Paris",
-  "IKEA Ukraine":            "IKEA Ukraine",
-  "Adidas Ukraine Official": "Adidas Ukraine",
-  // Артизани (IDs 71-76) → бренд
-  "Тарас Мельник":    "Melnyk Leather Craft",
-  "Владислав Іваненко": "Ivanenko Tech Studio",
-  "Марина Грищенко":  "Hryshchenko Wood & Home",
-  "Ольга Данилюк":    "Danyliuk Ceramics",
-  "Дмитро Шевчук":    "Shevchuk Outdoor & EDC",
-  "Сергій Ткачук":    "Carpathian Bee & Herb",
-};
-const getSellerGroup = seller => SELLER_GROUP_MAP[seller] || "NovaShop";
-
 const EMPTY_FILTERS = { min: "", max: "", rating: 0, seller: "", discount: false, stock: false };
 
 export default function Catalog() {
-  const { t, tProduct, tCategory, defaultSort, defaultCurrency } = useApp();
+  const { t, tCategory, defaultSort, defaultCurrency } = useApp();
   const [params, setParams] = useSearchParams();
   const urlQuery = params.get("q") || "";
   const category = params.get("category") || "all";
@@ -43,9 +23,13 @@ export default function Catalog() {
   const urlDeals = params.get("deals") === "1";
 
   const [products, setProducts] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [facets, setFacets] = useState({ allCount: 0, categoryCounts: {}, sellers: [] });
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({ ...EMPTY_FILTERS, discount: urlDeals });
+  const [debouncedPrice, setDebouncedPrice] = useState({ min: "", max: "" });
   const [sort, setSort] = useState(() => urlSort || defaultSort || "default");
   const [view, setView] = useState(() => getStorage("catalog_view", "grid"));
   const [page, setPage] = useState(1);
@@ -62,12 +46,15 @@ export default function Catalog() {
   const symbol = (CURRENCY_RATES[defaultCurrency] || CURRENCY_RATES.USD).symbol;
 
   useEffect(() => {
-    getProductsCached().then(list => {
-      setProducts(list);
-      setLoading(false);
-    });
     getCategories().then(setCategories);
   }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedPrice({ min: filters.min, max: filters.max });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [filters.min, filters.max]);
 
   useEffect(() => {
     if (urlSort) setSort(urlSort);
@@ -76,6 +63,40 @@ export default function Catalog() {
   useEffect(() => {
     setFilters(current => ({ ...current, discount: urlDeals }));
   }, [urlDeals]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [urlQuery, category, brand, debouncedPrice.min, debouncedPrice.max, filters.rating, filters.seller, filters.discount, filters.stock, sort]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const minUsd = debouncedPrice.min !== "" ? (Number(debouncedPrice.min) / rate).toFixed(4) : "";
+    const maxUsd = debouncedPrice.max !== "" ? (Number(debouncedPrice.max) / rate).toFixed(4) : "";
+
+    searchProducts({
+      q: urlQuery.trim(),
+      category: category !== "all" ? category : "",
+      brand,
+      priceMin: minUsd,
+      priceMax: maxUsd,
+      minRating: filters.rating || "",
+      seller: filters.seller,
+      discount: filters.discount ? "1" : "",
+      inStock: filters.stock ? "1" : "",
+      sort,
+      page,
+      pageSize: PAGE_SIZE
+    }).then(data => {
+      if (cancelled) return;
+      setProducts(data.products || []);
+      setTotal(Number(data.total) || 0);
+      setTotalPages(Math.max(1, Number(data.totalPages) || 1));
+      if (data.facets) setFacets(data.facets);
+      setLoading(false);
+    });
+
+    return () => { cancelled = true; };
+  }, [urlQuery, category, brand, debouncedPrice.min, debouncedPrice.max, filters.rating, filters.seller, filters.discount, filters.stock, sort, page, rate]);
 
   useEffect(() => {
     if (drawerOpen) {
@@ -106,100 +127,8 @@ export default function Catalog() {
     setStorage("catalog_view", value);
   };
 
-  const matchesSearch = product => {
-    const value = urlQuery.trim().toLowerCase();
-    if (!value) return true;
-    const titleEn = (product.titleEn || product.title || "").toLowerCase();
-    const titleUk = (product.titleUk || "").toLowerCase();
-    const brandName = (product.brand || "").toLowerCase();
-    const desc = (product.description || "").toLowerCase();
-    const descUk = (product.descriptionUk || "").toLowerCase();
-    const cat = (product.category || "").toLowerCase();
-    const catUk = (product.categoryUk || "").toLowerCase();
-    const catEn = (product.categoryEn || "").toLowerCase();
-    const seller = (product.seller || "").toLowerCase();
-    const localized = tProduct(product).toLowerCase();
-    return (
-      titleEn.includes(value) ||
-      titleUk.includes(value) ||
-      brandName.includes(value) ||
-      desc.includes(value) ||
-      descUk.includes(value) ||
-      cat.includes(value) ||
-      catUk.includes(value) ||
-      catEn.includes(value) ||
-      seller.includes(value) ||
-      localized.includes(value)
-    );
-  };
-
-  const searched = useMemo(() => products.filter(matchesSearch), [products, urlQuery, tProduct]);
-
-  const categoryCounts = useMemo(() => {
-    const counts = {};
-    searched.forEach(product => {
-      counts[product.category] = (counts[product.category] || 0) + 1;
-    });
-    return counts;
-  }, [searched]);
-
-  // Унікальні групи продавців (бренди/компанії), відсортовані: NovaShop перший, решта за алфавітом
-  const sellers = useMemo(() => {
-    const groups = [...new Set(searched.map(p => getSellerGroup(p.seller)).filter(Boolean))];
-    return groups.sort((a, b) => {
-      if (a === "NovaShop") return -1;
-      if (b === "NovaShop") return 1;
-      return a.localeCompare(b);
-    });
-  }, [searched]);
-
-  const filtered = useMemo(() => {
-    const min = filters.min === "" ? null : Number(filters.min);
-    const max = filters.max === "" ? null : Number(filters.max);
-    let list = searched.filter(product => {
-      if (category !== "all" && product.category !== category) return false;
-      if (brand && product.brand !== brand) return false;
-      const converted = product.price * rate;
-      if (min !== null && converted < min) return false;
-      if (max !== null && converted > max) return false;
-      if (filters.rating && (product.rating || 0) < filters.rating) return false;
-      if (filters.seller && getSellerGroup(product.seller) !== filters.seller) return false;
-      if (filters.discount && !(product.discountPercentage > 0)) return false;
-      if (filters.stock && !(product.stock > 0)) return false;
-      return true;
-    });
-
-    list = [...list];
-    switch (sort) {
-      case "priceAsc":
-      case "price_asc":
-        list.sort((a, b) => a.price - b.price);
-        break;
-      case "priceDesc":
-      case "price_desc":
-        list.sort((a, b) => b.price - a.price);
-        break;
-      case "rating":
-        list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-        break;
-      case "title":
-        list.sort((a, b) => tProduct(a).localeCompare(tProduct(b)));
-        break;
-      case "popular":
-        list.sort((a, b) => (b.reviewsCount || 0) - (a.reviewsCount || 0));
-        break;
-      case "newest":
-        list.sort((a, b) => b.id - a.id);
-        break;
-      default:
-        break;
-    }
-    return list;
-  }, [searched, category, brand, filters, sort, rate, tProduct]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [urlQuery, category, brand, filters, sort]);
+  const categoryCounts = facets.categoryCounts || {};
+  const sellers = facets.sellers || [];
 
   const chips = [];
   if (urlQuery) chips.push({ key: "q", label: `"${urlQuery}"`, clear: () => setParam("q", "") });
@@ -225,9 +154,8 @@ export default function Catalog() {
     setParams(new URLSearchParams(), { replace: true });
   };
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const shown = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const shown = products;
 
   const maxButtons = isMobile ? 3 : MAX_PAGE_BUTTONS;
   let startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
@@ -269,7 +197,7 @@ export default function Catalog() {
         <div className="nv-filter-cats">
           <button type="button" className={category === "all" ? "active" : ""} onClick={() => setParam("category", "")}>
             <span><i className="fa-solid fa-boxes-stacked"></i> {t("allProducts")}</span>
-            <em>{searched.length}</em>
+            <em>{facets.allCount || 0}</em>
           </button>
           {categories.filter(item => categoryCounts[item.slug]).map(item => (
             <button type="button" key={item.slug} className={category === item.slug ? "active" : ""} onClick={() => setParam("category", item.slug)}>
@@ -340,7 +268,7 @@ export default function Catalog() {
             <i className="fa-solid fa-sliders"></i> {t("nvFilters")}
             {chips.length > 0 && <span className="nv-count nv-count-inline">{chips.length}</span>}
           </button>
-          <span className="nv-found">{t("nvFound", { n: filtered.length })}</span>
+          <span className="nv-found">{t("nvFound", { n: total })}</span>
           <div className="nv-toolbar-right">
             <select
               className="nv-select nv-toolbar-sort"
@@ -389,14 +317,14 @@ export default function Catalog() {
             </div>
             {filterPanel}
             <button type="button" className="nv-btn nv-btn-primary nv-btn-block nv-filters-apply" onClick={() => setDrawerOpen(false)}>
-              {t("nvFound", { n: filtered.length })}
+              {t("nvFound", { n: total })}
             </button>
           </aside>
 
           <div className="nv-catalog-main">
             {loading ? (
               <Skeletons count={PAGE_SIZE} layout={view} />
-            ) : filtered.length === 0 ? (
+            ) : total === 0 ? (
               <div className="nv-empty">
                 <i className="fa-regular fa-face-frown"></i>
                 <h3>{t("nvNothing")}</h3>

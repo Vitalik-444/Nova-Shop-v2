@@ -6,27 +6,199 @@ const {
 const { getCategoryTitle } = require('../lib/productTranslations');
 const router = express.Router();
 
+const SELLER_GROUP_MAP = {
+    'Apple Ukraine': 'Apple Ukraine',
+    'Nike Ukraine Official': 'Nike Ukraine',
+    'Samsung Electronics UA': 'Samsung Electronics',
+    "L'Oréal Paris Ukraine": "L'Oréal Paris",
+    'IKEA Ukraine': 'IKEA Ukraine',
+    'Adidas Ukraine Official': 'Adidas Ukraine',
+    'Тарас Мельник': 'Melnyk Leather Craft',
+    'Владислав Іваненко': 'Ivanenko Tech Studio',
+    'Марина Грищенко': 'Hryshchenko Wood & Home',
+    'Ольга Данилюк': 'Danyliuk Ceramics',
+    'Дмитро Шевчук': 'Shevchuk Outdoor & EDC',
+    'Сергій Ткачук': 'Carpathian Bee & Herb',
+};
+
+const SORT_WHITELIST = {
+    default: 'p.id ASC',
+    popular: 'COALESCE(rs.cnt, 0) DESC, p.id ASC',
+    priceAsc: 'p.price ASC, p.id ASC',
+    price_asc: 'p.price ASC, p.id ASC',
+    priceDesc: 'p.price DESC, p.id ASC',
+    price_desc: 'p.price DESC, p.id ASC',
+    rating: 'rating_calc DESC, p.id ASC',
+    title: 'LOWER(p.title) ASC, p.id ASC',
+    newest: 'p.id DESC',
+};
+
 router.all('/', async (req, res) => {
     const action = req.query.action || '';
     const body = req.body || {};
 
     try {
         if (action === 'list') {
-            let limit = parseInt(req.query.limit, 10) || 1000;
-            limit = Math.max(1, Math.min(limit, 1000));
             const q = (req.query.q || req.query.search || '').trim();
+            const category = (req.query.category || '').trim();
+            const brand = (req.query.brand || '').trim();
+            const sellerParam = (req.query.seller || '').trim();
+            const sellerId = parseInt(req.query.sellerId, 10) || 0;
+            const priceMin = req.query.priceMin !== undefined && req.query.priceMin !== '' ? parseFloat(req.query.priceMin) : null;
+            const priceMax = req.query.priceMax !== undefined && req.query.priceMax !== '' ? parseFloat(req.query.priceMax) : null;
+            const minRating = req.query.minRating !== undefined && req.query.minRating !== '' ? parseFloat(req.query.minRating) : null;
+            const inStock = req.query.inStock === '1' || req.query.inStock === 'true';
+            const discount = req.query.discount === '1' || req.query.discount === 'true';
+            const sortKey = SORT_WHITELIST[req.query.sort] ? req.query.sort : 'default';
+            const orderBySql = SORT_WHITELIST[sortKey];
+            const includeFacets = req.query.includeFacets === '1' || req.query.includeFacets === 'true';
 
-            let queryText = PRODUCT_SELECT;
+            const hasPagination = req.query.page !== undefined || req.query.pageSize !== undefined;
+            const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+            const pageSize = hasPagination
+                ? Math.max(1, Math.min(parseInt(req.query.pageSize, 10) || 12, 100))
+                : Math.max(1, Math.min(parseInt(req.query.limit, 10) || 1000, 1000));
+            const offset = (page - 1) * pageSize;
+
+            const ratingExpr = `(COALESCE((p.attributes->>'rating')::numeric, 0) + COALESCE(rs.sum, 0)) / (1 + COALESCE(rs.cnt, 0))`;
             const params = [];
+            const conditions = [];
+
             if (q) {
                 params.push(`%${q}%`);
-                queryText += ` WHERE (p.title ILIKE $1 OR p.description ILIKE $1 OR p.attributes->>'title_uk' ILIKE $1 OR p.attributes->>'description_uk' ILIKE $1 OR p.attributes->>'brand' ILIKE $1 OR c.name ILIKE $1 OR u.full_name ILIKE $1)`;
+                const idx = params.length;
+                conditions.push(`(
+                    p.title ILIKE $${idx}
+                    OR p.description ILIKE $${idx}
+                    OR COALESCE(p.attributes->>'title_uk', '') ILIKE $${idx}
+                    OR COALESCE(p.attributes->>'description_uk', '') ILIKE $${idx}
+                    OR COALESCE(p.attributes->>'brand', '') ILIKE $${idx}
+                    OR c.name ILIKE $${idx}
+                    OR u.full_name ILIKE $${idx}
+                )`);
             }
-            params.push(limit);
-            queryText += ` ORDER BY p.id ASC LIMIT $${params.length}`;
+            if (category && category !== 'all') {
+                params.push(category);
+                conditions.push(`c.name = $${params.length}`);
+            }
+            if (brand) {
+                params.push(brand);
+                conditions.push(`p.attributes->>'brand' = $${params.length}`);
+            }
+            if (Number.isFinite(priceMin)) {
+                params.push(priceMin);
+                conditions.push(`p.price >= $${params.length}`);
+            }
+            if (Number.isFinite(priceMax)) {
+                params.push(priceMax);
+                conditions.push(`p.price <= $${params.length}`);
+            }
+            if (Number.isFinite(minRating) && minRating > 0) {
+                params.push(minRating);
+                conditions.push(`${ratingExpr} >= $${params.length}`);
+            }
+            if (sellerId > 0) {
+                params.push(sellerId);
+                conditions.push(`p.seller_id = $${params.length}`);
+            } else if (sellerParam) {
+                if (sellerParam === 'NovaShop') {
+                    const mappedNames = Object.keys(SELLER_GROUP_MAP);
+                    params.push(mappedNames);
+                    conditions.push(`NOT (u.full_name = ANY($${params.length}::text[]))`);
+                } else {
+                    const matchingNames = Object.entries(SELLER_GROUP_MAP)
+                        .filter(([, group]) => group === sellerParam)
+                        .map(([name]) => name);
+                    params.push(matchingNames.length ? matchingNames : [sellerParam]);
+                    conditions.push(`u.full_name = ANY($${params.length}::text[])`);
+                }
+            }
+            if (inStock) {
+                conditions.push(`p.stock > 0`);
+            }
+            if (discount) {
+                conditions.push(`COALESCE((p.attributes->>'discount_percentage')::numeric, 0) > 0`);
+            }
+
+            const whereSql = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+            params.push(pageSize);
+            const limitIdx = params.length;
+            params.push(offset);
+            const offsetIdx = params.length;
+
+            const queryText = `
+                SELECT p.id, p.title, p.description, p.price, p.stock, p.attributes,
+                       c.name AS category, u.full_name AS seller,
+                       COALESCE(rs.cnt, 0) AS review_count, COALESCE(rs.sum, 0) AS rating_sum,
+                       ${ratingExpr} AS rating_calc,
+                       COUNT(*) OVER()::int AS total_count
+                FROM products p
+                JOIN categories c ON c.id = p.category_id
+                JOIN users u ON u.id = p.seller_id
+                LEFT JOIN (
+                    SELECT product_id, COUNT(*) AS cnt, SUM(rating) AS sum
+                    FROM product_reviews GROUP BY product_id
+                ) rs ON rs.product_id = p.id
+                ${whereSql}
+                ORDER BY ${orderBySql}
+                LIMIT $${limitIdx} OFFSET $${offsetIdx}`;
 
             const { rows } = await db.query(queryText, params);
-            return res.json({ success: true, products: rows.map(mapProductRow) });
+            const total = rows.length ? Number(rows[0].total_count) : 0;
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+            let facets;
+            if (includeFacets) {
+                const facetParams = [];
+                let facetWhere = '';
+                if (q) {
+                    facetParams.push(`%${q}%`);
+                    facetWhere = `WHERE (
+                        p.title ILIKE $1
+                        OR p.description ILIKE $1
+                        OR COALESCE(p.attributes->>'title_uk', '') ILIKE $1
+                        OR COALESCE(p.attributes->>'description_uk', '') ILIKE $1
+                        OR COALESCE(p.attributes->>'brand', '') ILIKE $1
+                        OR c.name ILIKE $1
+                        OR u.full_name ILIKE $1
+                    )`;
+                }
+                const { rows: facetRows } = await db.query(`
+                    SELECT c.name AS category, u.full_name AS seller, COUNT(*)::int AS cnt
+                    FROM products p
+                    JOIN categories c ON c.id = p.category_id
+                    JOIN users u ON u.id = p.seller_id
+                    ${facetWhere}
+                    GROUP BY c.name, u.full_name
+                `, facetParams);
+
+                const categoryCounts = {};
+                const sellerSet = new Set();
+                let allCount = 0;
+                for (const r of facetRows) {
+                    const cnt = Number(r.cnt);
+                    allCount += cnt;
+                    categoryCounts[r.category] = (categoryCounts[r.category] || 0) + cnt;
+                    sellerSet.add(SELLER_GROUP_MAP[r.seller] || 'NovaShop');
+                }
+                const sellers = [...sellerSet].sort((a, b) => {
+                    if (a === 'NovaShop') return -1;
+                    if (b === 'NovaShop') return 1;
+                    return a.localeCompare(b);
+                });
+                facets = { allCount, categoryCounts, sellers };
+            }
+
+            return res.json({
+                success: true,
+                products: rows.map(mapProductRow),
+                total,
+                page,
+                pageSize,
+                totalPages,
+                ...(facets ? { facets } : {})
+            });
         }
 
         if (action === 'get') {

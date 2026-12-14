@@ -38,6 +38,22 @@ export function getProducts(limit = 1000) {
   }, []);
 }
 
+export function searchProducts(params = {}) {
+  return safe(async () => {
+    const qs = new URLSearchParams({ action: "list", includeFacets: "1" });
+    Object.entries(params).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && val !== "" && val !== false) {
+        qs.set(key, String(val));
+      }
+    });
+    const data = await request(`${PRODUCTS_URL}?${qs.toString()}`);
+    if (!data.success) {
+      return { products: [], total: 0, page: 1, pageSize: 12, totalPages: 1, facets: { allCount: 0, categoryCounts: {}, sellers: [] } };
+    }
+    return data;
+  }, { products: [], total: 0, page: 1, pageSize: 12, totalPages: 1, facets: { allCount: 0, categoryCounts: {}, sellers: [] } });
+}
+
 let productsPromise = null;
 
 export function getProductsCached() {

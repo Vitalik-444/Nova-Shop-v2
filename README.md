@@ -90,7 +90,7 @@ NovaShop provides a complete shopping flow — catalog browsing, favorites, cart
 │   ├── lib/mapping.js        # Mapping between frontend contract and DB schema
 │   └── routes/               # auth, products, cart, favorites, orders, reviews, admin
 ├── db/
-│   ├── sql/                  # Forward-only migrations 001–025
+│   ├── sql/                  # Forward-only migrations 001–026
 │   ├── backup/               # Backup & restore guide (pg_dump / pg_restore)
 │   ├── docker/init/          # Creates the restricted app_user role on first start
 │   ├── queries/              # Lab queries (lab4, lab5, lab7)
@@ -233,6 +233,7 @@ Migrations live in `db/sql/` and follow a strict **forward-only** rule:
 | `021`–`023` | Community users, brand sellers, and catalog expansion      |
 | `024`     | Least-privilege `app_user` grants & `SECURITY DEFINER` audit |
 | `025`     | `pg_trgm` title index, composite `(category_id, price)` & partial in-stock index |
+| `026`     | Drop duplicate `products.category` column (3NF normalization) |
 
 ### Least-privilege access
 

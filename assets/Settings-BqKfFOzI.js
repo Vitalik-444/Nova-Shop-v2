@@ -1,0 +1,1 @@
+import{j as t}from"./index-Cpttizry.js";import{S as i}from"./SettingsView-Bw1qgH8y.js";import"./format-DDBXXK_X.js";function n(){return t.jsx("div",{className:"container",style:{padding:"40px 0 60px"},children:t.jsx(i,{})})}export{n as default};
