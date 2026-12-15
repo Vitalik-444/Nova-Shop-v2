@@ -47,19 +47,8 @@ jobs:
           npm run db:migrate:demo
           npm run db:seed
 
-      - name: Start server and run smoke tests
+      - name: Run database smoke tests
         env:
           DATABASE_URL: postgres://app_user:app_pass@localhost:5433/myproject
           DATABASE_MIGRATOR_URL: postgres://postgres:postgres@localhost:5433/myproject
-          SESSION_SECRET: ci-test-secret
-        run: |
-          node server.js &
-          SERVER_PID=$!
-          trap "kill $SERVER_PID || true" EXIT
-          for i in $(seq 1 20); do
-            if curl -sf http://localhost:3000/api/products.php?action=categories > /dev/null; then
-              break
-            fi
-            sleep 1
-          done
-          npm run db:smoke
+        run: npm run db:smoke

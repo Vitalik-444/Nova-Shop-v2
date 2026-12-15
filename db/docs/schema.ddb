@@ -76,6 +76,66 @@
           "primary": false,
           "default": "now()",
           "check": ""
+        },
+        {
+          "id": "usr_phone",
+          "name": "phone",
+          "type": "TEXT",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "usr_avatar_url",
+          "name": "avatar_url",
+          "type": "TEXT",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "usr_city",
+          "name": "city",
+          "type": "TEXT",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "usr_address",
+          "name": "address",
+          "type": "TEXT",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "usr_settings",
+          "name": "settings",
+          "type": "JSONB",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "{}",
+          "check": ""
         }
       ],
       "indices": [],
@@ -233,6 +293,18 @@
           "primary": false,
           "default": "now()",
           "check": ""
+        },
+        {
+          "id": "prd_attributes",
+          "name": "attributes",
+          "type": "JSONB",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "{}",
+          "check": ""
         }
       ],
       "indices": [],
@@ -292,6 +364,18 @@
           "notNull": true,
           "primary": false,
           "default": "now()",
+          "check": ""
+        },
+        {
+          "id": "ord_customer_data",
+          "name": "customer_data",
+          "type": "JSONB",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "{}",
           "check": ""
         }
       ],
@@ -553,6 +637,402 @@
       "id": "SpGp1sWyUb9ZpWGJsp3yN",
       "x": -1388.220016058126,
       "y": 468.0966955664944
+    },
+    {
+      "name": "user_viewed_products",
+      "comment": "",
+      "color": "#175e7a",
+      "fields": [
+        {
+          "id": "uvp_user_id",
+          "name": "user_id",
+          "type": "INTEGER",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": true,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "uvp_product_id",
+          "name": "product_id",
+          "type": "INTEGER",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": true,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "uvp_viewed_at",
+          "name": "viewed_at",
+          "type": "TIMESTAMPTZ",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "now()",
+          "check": ""
+        }
+      ],
+      "indices": [],
+      "uniqueConstraints": [],
+      "id": "tbl_user_viewed",
+      "x": -950,
+      "y": 480
+    },
+    {
+      "name": "assistant_logs",
+      "comment": "",
+      "color": "#175e7a",
+      "fields": [
+        {
+          "id": "al_id",
+          "name": "id",
+          "type": "SERIAL",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": true,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "al_user_id",
+          "name": "user_id",
+          "type": "INTEGER",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "al_user_ip",
+          "name": "user_ip",
+          "type": "TEXT",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "al_query",
+          "name": "query",
+          "type": "TEXT",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "al_reply",
+          "name": "reply",
+          "type": "TEXT",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "al_found",
+          "name": "found_products_count",
+          "type": "INTEGER",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "0",
+          "check": ""
+        },
+        {
+          "id": "al_created_at",
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "now()",
+          "check": ""
+        }
+      ],
+      "indices": [],
+      "uniqueConstraints": [],
+      "id": "tbl_assistant_logs",
+      "x": -1350,
+      "y": 480
+    },
+    {
+      "name": "password_reset_tokens",
+      "comment": "",
+      "color": "#175e7a",
+      "fields": [
+        {
+          "id": "prt_token_hash",
+          "name": "token_hash",
+          "type": "TEXT",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": true,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "prt_user_id",
+          "name": "user_id",
+          "type": "INTEGER",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "prt_created_at",
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "now()",
+          "check": ""
+        },
+        {
+          "id": "prt_expires_at",
+          "name": "expires_at",
+          "type": "TIMESTAMPTZ",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "prt_used_at",
+          "name": "used_at",
+          "type": "TIMESTAMPTZ",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "",
+          "check": ""
+        }
+      ],
+      "indices": [],
+      "uniqueConstraints": [],
+      "id": "tbl_pwd_reset",
+      "x": -1350,
+      "y": -240
+    },
+    {
+      "name": "orders_audit",
+      "comment": "",
+      "color": "#175e7a",
+      "fields": [
+        {
+          "id": "oa_id",
+          "name": "id",
+          "type": "BIGSERIAL",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": true,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "oa_op",
+          "name": "op",
+          "type": "TEXT",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "oa_order_id",
+          "name": "order_id",
+          "type": "BIGINT",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "oa_before",
+          "name": "row_before",
+          "type": "JSONB",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "oa_after",
+          "name": "row_after",
+          "type": "JSONB",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "oa_changed_at",
+          "name": "changed_at",
+          "type": "TIMESTAMPTZ",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "now()",
+          "check": ""
+        },
+        {
+          "id": "oa_changed_by",
+          "name": "changed_by",
+          "type": "TEXT",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "current_user",
+          "check": ""
+        }
+      ],
+      "indices": [],
+      "uniqueConstraints": [],
+      "id": "tbl_orders_audit",
+      "x": -150,
+      "y": 480
+    },
+    {
+      "name": "product_discounts_audit",
+      "comment": "",
+      "color": "#175e7a",
+      "fields": [
+        {
+          "id": "pda_id",
+          "name": "id",
+          "type": "BIGSERIAL",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": true,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "pda_product_id",
+          "name": "product_id",
+          "type": "INTEGER",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "pda_old",
+          "name": "old_discount",
+          "type": "NUMERIC",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "pda_new",
+          "name": "new_discount",
+          "type": "NUMERIC",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "pda_user_id",
+          "name": "changed_by_user_id",
+          "type": "INTEGER",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": false,
+          "primary": false,
+          "default": "",
+          "check": ""
+        },
+        {
+          "id": "pda_changed_at",
+          "name": "changed_at",
+          "type": "TIMESTAMPTZ",
+          "comment": "",
+          "unique": false,
+          "increment": false,
+          "notNull": true,
+          "primary": false,
+          "default": "now()",
+          "check": ""
+        }
+      ],
+      "indices": [],
+      "uniqueConstraints": [],
+      "id": "tbl_discounts_audit",
+      "x": -550,
+      "y": 480
     }
   ],
   "relationships": [
@@ -686,6 +1166,72 @@
       "updateConstraint": "No action",
       "deleteConstraint": "No action",
       "id": 11,
+      "cardinality": "many_to_one"
+    },
+    {
+      "name": "fk_user_viewed_user_id_users",
+      "startTableId": "tbl_user_viewed",
+      "startFieldId": "uvp_user_id",
+      "endTableId": "2129iMTiOdZNhS_s9fygo",
+      "endFieldId": "huUEEz0wIcAMWo0Y4NP4i",
+      "updateConstraint": "No action",
+      "deleteConstraint": "No action",
+      "id": 12,
+      "cardinality": "many_to_one"
+    },
+    {
+      "name": "fk_user_viewed_product_id_products",
+      "startTableId": "tbl_user_viewed",
+      "startFieldId": "uvp_product_id",
+      "endTableId": "nodPpUExR_9iN2nzrCtEh",
+      "endFieldId": "SG4VkfAHNcehDALhseRD9",
+      "updateConstraint": "No action",
+      "deleteConstraint": "No action",
+      "id": 13,
+      "cardinality": "many_to_one"
+    },
+    {
+      "name": "fk_assistant_logs_user_id_users",
+      "startTableId": "tbl_assistant_logs",
+      "startFieldId": "al_user_id",
+      "endTableId": "2129iMTiOdZNhS_s9fygo",
+      "endFieldId": "huUEEz0wIcAMWo0Y4NP4i",
+      "updateConstraint": "No action",
+      "deleteConstraint": "No action",
+      "id": 14,
+      "cardinality": "many_to_one"
+    },
+    {
+      "name": "fk_password_reset_tokens_user_id_users",
+      "startTableId": "tbl_pwd_reset",
+      "startFieldId": "prt_user_id",
+      "endTableId": "2129iMTiOdZNhS_s9fygo",
+      "endFieldId": "huUEEz0wIcAMWo0Y4NP4i",
+      "updateConstraint": "No action",
+      "deleteConstraint": "No action",
+      "id": 15,
+      "cardinality": "many_to_one"
+    },
+    {
+      "name": "fk_product_discounts_audit_product_id_products",
+      "startTableId": "tbl_discounts_audit",
+      "startFieldId": "pda_product_id",
+      "endTableId": "nodPpUExR_9iN2nzrCtEh",
+      "endFieldId": "SG4VkfAHNcehDALhseRD9",
+      "updateConstraint": "No action",
+      "deleteConstraint": "No action",
+      "id": 16,
+      "cardinality": "many_to_one"
+    },
+    {
+      "name": "fk_product_discounts_audit_user_id_users",
+      "startTableId": "tbl_discounts_audit",
+      "startFieldId": "pda_user_id",
+      "endTableId": "2129iMTiOdZNhS_s9fygo",
+      "endFieldId": "huUEEz0wIcAMWo0Y4NP4i",
+      "updateConstraint": "No action",
+      "deleteConstraint": "No action",
+      "id": 17,
       "cardinality": "many_to_one"
     }
   ],

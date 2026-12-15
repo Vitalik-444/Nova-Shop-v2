@@ -615,8 +615,8 @@ function AdminUsers() {
     load();
   }, [load]);
 
-  const onToggleRole = async user => {
-    const role = user.role === "admin" ? "user" : "admin";
+  const onChangeRole = async (user, role) => {
+    if (role === user.role) return;
     const result = await adminUpdateUserRole(user.id, role);
     if (result.success) {
       showToast(t("roleUpdated"));
@@ -721,22 +721,24 @@ function AdminUsers() {
                   </td>
                   <td>
                     <span className={`admin-role-badge admin-role-${user.role}`}>
-                      {isAdmin ? t("admin") : t("user")}
+                      {user.role === "admin" ? t("admin") : user.role === "moderator" ? "Moderator" : t("user")}
                     </span>
                   </td>
                   <td>{formatOrderDate(user.created_at, language)}</td>
                   <td>
                     <div className="admin-user-actions">
-                      <button
-                        type="button"
-                        className={`admin-role-btn ${isAdmin ? "admin-role-btn-demote" : "admin-role-btn-promote"}`}
+                      <select
+                        className="form-input"
+                        style={{ width: "auto", padding: "4px 8px", fontSize: "13px" }}
+                        value={user.role}
                         disabled={isSelf}
-                        title={isSelf ? t("cannotChangeSelf") : undefined}
-                        onClick={() => onToggleRole(user)}
+                        title={isSelf ? t("cannotChangeSelf") : t("role")}
+                        onChange={e => onChangeRole(user, e.target.value)}
                       >
-                        <i className={`fa-solid ${isAdmin ? "fa-user-minus" : "fa-shield-halved"}`}></i>
-                        <span>{isAdmin ? t("removeRights") : t("makeAdmin")}</span>
-                      </button>
+                        <option value="user">{t("user")}</option>
+                        <option value="moderator">Moderator</option>
+                        <option value="admin">{t("admin")}</option>
+                      </select>
                       <button
                         type="button"
                         className="admin-icon-btn admin-btn-danger"

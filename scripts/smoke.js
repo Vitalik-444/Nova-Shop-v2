@@ -62,7 +62,7 @@ function client() {
     console.log('Кошик та обране');
     ok((await u('cart', 'sync', { body: [{ id: p.id, quantity: 2 }, { id: p.id, quantity: 1 }, { id: 999999, quantity: 1 }] })).success, 'cart.sync (дубль зливається, невідомий пропущено)');
     const cart = await u('cart', 'list');
-    ok(cart.cart.length === 1 && cart.cart[0].quantity === 3 && cart.cart[0].title === p.title, 'cart.list повертає товар із quantity=3');
+    ok(cart.cart.length === 1 && cart.cart[0].quantity === 3 && cart.cart[0].title === p.title && cart.summary?.totalItems === 3, 'cart.list повертає товар із quantity=3 і summary');
     ok((await u('favorites', 'sync', { body: [{ id: p.id }] })).success && (await u('favorites', 'list')).favorites[0]?.id === p.id, 'favorites sync/list');
 
     console.log('Замовлення');
