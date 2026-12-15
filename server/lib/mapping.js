@@ -7,8 +7,8 @@ const { getProductTitle, getCategoryTitle, getProductDescription } = require('./
 const STATUS_TO_DB = { new: 'pending', processing: 'paid', shipped: 'shipped', completed: 'delivered', cancelled: 'cancelled' };
 const STATUS_FROM_DB = { pending: 'new', paid: 'processing', shipped: 'shipped', delivered: 'completed', cancelled: 'cancelled' };
 
-// Фронтенд знає лише 'user' і 'admin'; у БД: buyer / seller / moderator / admin
-const roleToApi = role => (role === 'admin' ? 'admin' : 'user');
+// Фронтенд знає 'user', 'moderator' і 'admin'; у БД: buyer / seller / moderator / admin
+const roleToApi = role => (role === 'admin' || role === 'moderator' ? role : 'user');
 
 // Базовий SELECT товару: категорія й продавець підтягуються JOIN-ом,
 // кількість і сума відгуків — підзапитом (потрібні для комбінованого рейтингу).

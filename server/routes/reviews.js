@@ -11,13 +11,12 @@ router.all('/', async (req, res) => {
             const productId = parseInt(req.query.product_id, 10) || 0;
             if (!productId) return res.status(422).json({ success: false, message: 'Не указан товар' });
 
-            // buyer_id може бути NULL (автор видалив акаунт, ON DELETE SET NULL) — тому LEFT JOIN
+            // Використовуємо збережену функцію product_reviews_history + buyer_id для визначення myReview
             const { rows } = await db.query(
-                `SELECT pr.id, pr.buyer_id, pr.rating, pr.comment, pr.created_at, u.full_name AS user_name
-                 FROM product_reviews pr
-                 LEFT JOIN users u ON u.id = pr.buyer_id
-                 WHERE pr.product_id = $1
-                 ORDER BY pr.created_at DESC, pr.id DESC`, [productId]);
+                `SELECT h.review_id AS id, pr.buyer_id, h.rating, h.comment, h.created_at, h.buyer AS user_name
+                 FROM product_reviews_history($1, 100) h
+                 JOIN product_reviews pr ON pr.id = h.review_id
+                 ORDER BY h.created_at DESC, h.review_id DESC`, [productId]);
 
             const reviews = rows.map(row => ({
                 id: Number(row.id),
@@ -58,7 +57,18 @@ router.all('/', async (req, res) => {
 
         if (action === 'delete') {
             if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Unauthorized' });
+            const reviewId = parseInt(body.reviewId, 10) || 0;
             const productId = parseInt(body.productId, 10) || 0;
+
+            if (reviewId > 0) {
+                const { rows: uRows } = await db.query('SELECT role FROM users WHERE id = $1 LIMIT 1', [req.session.user_id]);
+                const role = uRows[0]?.role;
+                if (role === 'admin' || role === 'moderator') {
+                    await db.query('DELETE FROM product_reviews WHERE id = $1', [reviewId]);
+                    return res.json({ success: true });
+                }
+                return res.status(403).json({ success: false, message: 'Видаляти чужі відгуки може лише модератор або адміністратор' });
+            }
 
             await db.query('DELETE FROM product_reviews WHERE product_id = $1 AND buyer_id = $2', [productId, req.session.user_id]);
             return res.json({ success: true });

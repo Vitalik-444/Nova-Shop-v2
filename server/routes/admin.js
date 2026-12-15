@@ -25,12 +25,11 @@ router.all('/', async (req, res) => {
         if (action === 'ordersList') {
             const { rows } = await db.query(
                 `SELECT o.id, o.status, o.created_at, o.customer_data,
-                        COALESCE(SUM(oi.quantity * oi.price_at_purchase), 0) AS total,
+                        COALESCE(ot.total_amount, 0) AS total,
                         u.full_name AS user_name, u.email AS user_email
                  FROM orders o
+                 LEFT JOIN order_totals ot ON ot.order_id = o.id
                  LEFT JOIN users u ON u.id = o.buyer_id
-                 LEFT JOIN order_items oi ON oi.order_id = o.id
-                 GROUP BY o.id, u.full_name, u.email
                  ORDER BY o.created_at DESC, o.id DESC`);
 
             const orders = rows.map(o => ({
@@ -51,7 +50,15 @@ router.all('/', async (req, res) => {
 
             if (!orderId || !status) return res.status(422).json({ success: false, message: 'Некорректные данные' });
 
-            await db.query('UPDATE orders SET status = $1 WHERE id = $2', [status, orderId]);
+            try {
+                const { rowCount } = await db.query('UPDATE orders SET status = $1 WHERE id = $2', [status, orderId]);
+                if (!rowCount) return res.status(404).json({ success: false, message: 'Замовлення не знайдено' });
+            } catch (err) {
+                if (err.code === '23514') {
+                    return res.status(422).json({ success: false, message: err.message });
+                }
+                throw err;
+            }
 
             // Сповіщаємо покупця електронною поштою про зміну статусу
             try {
@@ -438,21 +445,21 @@ router.all('/', async (req, res) => {
             const id = parseInt(body.id, 10) || 0;
             const role = (body.role || '').trim();
 
-            if (!id || !['user', 'admin'].includes(role)) {
+            if (!id || !['user', 'moderator', 'admin'].includes(role)) {
                 return res.status(422).json({ success: false, message: 'Некорректные данные' });
             }
             if (id === req.session.user_id && role !== 'admin') {
                 return res.status(422).json({ success: false, message: 'Нельзя снять права администратора с самого себя' });
             }
 
-            if (role === 'admin') {
-                await db.query(`UPDATE users SET role = 'admin' WHERE id = $1`, [id]);
+            if (role === 'admin' || role === 'moderator') {
+                await db.query(`UPDATE users SET role = $1 WHERE id = $2`, [role, id]);
             } else {
-                // зняття прав адміністратора: продавець, якщо в нього є товари, інакше покупець
+                // зняття прав адміністратора/модератора: продавець, якщо в нього є товари, інакше покупець
                 await db.query(
                     `UPDATE users SET role = CASE WHEN EXISTS (SELECT 1 FROM products WHERE seller_id = users.id)
                                                   THEN 'seller' ELSE 'buyer' END
-                     WHERE id = $1 AND role = 'admin'`, [id]);
+                     WHERE id = $1 AND role IN ('admin', 'moderator')`, [id]);
             }
             return res.json({ success: true });
         }
@@ -465,13 +472,14 @@ router.all('/', async (req, res) => {
                 return res.status(422).json({ success: false, message: 'Нельзя удалить самого себя' });
             }
 
-            const { rows: userRows } = await db.query('SELECT id, full_name FROM users WHERE id = $1 LIMIT 1', [id]);
-            if (!userRows.length) {
-                return res.status(404).json({ success: false, message: 'Пользователь не найден' });
-            }
-
             try {
-                await db.query('DELETE FROM users WHERE id = $1', [id]);
+                const { rows } = await db.query(
+                    'SELECT delete_user_account($1, $2) AS deleted',
+                    [id, req.session.user_id]
+                );
+                if (!rows[0]?.deleted) {
+                    return res.status(404).json({ success: false, message: 'Пользователь не найден' });
+                }
             } catch (e) {
                 if (e.code === FK_VIOLATION || e.code === '23001') {
                     return res.status(409).json({
@@ -479,9 +487,102 @@ router.all('/', async (req, res) => {
                         message: 'Нельзя удалить пользователя: за ним закреплены товары в каталоге'
                     });
                 }
+                if (e.code === '42501') {
+                    return res.status(403).json({ success: false, message: e.message });
+                }
                 throw e;
             }
 
+            return res.json({ success: true });
+        }
+
+        if (action === 'categoriesTree') {
+            const { rows } = await db.query(`
+                WITH RECURSIVE category_tree AS (
+                    SELECT id, name, parent_id,
+                           1 AS level,
+                           name::text AS path
+                    FROM categories
+                    WHERE parent_id IS NULL
+                    UNION ALL
+                    SELECT c.id, c.name, c.parent_id,
+                           ct.level + 1,
+                           ct.path || ' / ' || c.name
+                    FROM categories c
+                    JOIN category_tree ct ON c.parent_id = ct.id
+                    WHERE ct.level < 10
+                )
+                SELECT ct.id, ct.name, ct.parent_id, ct.level, ct.path,
+                       COUNT(p.id)::int AS products_count
+                FROM category_tree ct
+                LEFT JOIN products p ON p.category_id = ct.id
+                GROUP BY ct.id, ct.name, ct.parent_id, ct.level, ct.path
+                ORDER BY ct.path
+            `);
+            return res.json({
+                success: true,
+                categories: rows.map(r => ({
+                    id: Number(r.id),
+                    name: r.name,
+                    parentId: r.parent_id === null ? null : Number(r.parent_id),
+                    level: Number(r.level),
+                    path: r.path,
+                    productsCount: Number(r.products_count)
+                }))
+            });
+        }
+
+        if (action === 'categorySave') {
+            const id = parseInt(body.id, 10) || 0;
+            const name = String(body.name || '').trim();
+            const parentId = body.parentId !== undefined && body.parentId !== null && body.parentId !== ''
+                ? parseInt(body.parentId, 10) || null
+                : null;
+
+            if (!name) return res.status(422).json({ success: false, message: 'Вкажіть назву категорії' });
+            if (id && parentId === id) {
+                return res.status(422).json({ success: false, message: 'Категорія не може бути батьківською для самої себе' });
+            }
+
+            if (parentId !== null) {
+                const { rows: pRows } = await db.query('SELECT id FROM categories WHERE id = $1', [parentId]);
+                if (!pRows.length) return res.status(404).json({ success: false, message: 'Батьківську категорію не знайдено' });
+            }
+
+            let savedId;
+            if (id > 0) {
+                const { rows } = await db.query(
+                    'UPDATE categories SET name = $1, parent_id = $2 WHERE id = $3 RETURNING id',
+                    [name, parentId, id]
+                );
+                savedId = rows[0]?.id;
+                if (!savedId) return res.status(404).json({ success: false, message: 'Категорію не знайдено' });
+            } else {
+                const { rows } = await db.query(
+                    'INSERT INTO categories (name, parent_id) VALUES ($1, $2) RETURNING id',
+                    [name, parentId]
+                );
+                savedId = rows[0].id;
+            }
+            return res.json({ success: true, id: Number(savedId) });
+        }
+
+        if (action === 'categoryDelete') {
+            const id = parseInt(body.id, 10) || 0;
+            if (!id) return res.status(422).json({ success: false, message: 'Некорректный id' });
+
+            try {
+                const { rowCount } = await db.query('DELETE FROM categories WHERE id = $1', [id]);
+                if (!rowCount) return res.status(404).json({ success: false, message: 'Категорію не знайдено' });
+            } catch (e) {
+                if (e.code === FK_VIOLATION || e.code === '23001') {
+                    return res.status(409).json({
+                        success: false,
+                        message: 'Не можна видалити категорію: до неї прив’язані товари або підкатегорії'
+                    });
+                }
+                throw e;
+            }
             return res.json({ success: true });
         }
 

@@ -17,9 +17,30 @@ const TABLES = [
     'products',
     'orders',
     'order_items',
+    'user_cart',
+    'user_favorites',
+    'user_viewed_products',
     'product_reviews',
+    'password_reset_tokens',
+    'assistant_logs',
     'orders_audit',
     'product_discounts_audit',
+];
+
+const EXPECTED_VIEWS = [
+    'order_totals',
+    'cart_summary',
+    'admin_stats_overview',
+    'admin_stats_category_sales',
+];
+
+const EXPECTED_FUNCTIONS = [
+    'product_reviews_history',
+    'check_and_reserve_stock',
+    'update_product_discount',
+    'delete_user_account',
+    'audit_orders',
+    'enforce_order_status_transition',
 ];
 
 function resolveDumpFile() {
@@ -109,7 +130,67 @@ async function getRowCounts(connectionString) {
 
     console.log(`3. Перевірка кількості рядків у "${targetDb}" ПІСЛЯ відновлення...`);
     const counts = await getRowCounts(targetUrl.toString());
-    console.table(counts);
+
+    const metaFile = `${dumpFile}.meta.json`;
+    const expectedCounts = fs.existsSync(metaFile)
+        ? JSON.parse(fs.readFileSync(metaFile, 'utf8')).counts || null
+        : null;
+
+    let hasMismatch = false;
+    const comparison = {};
+    for (const tbl of TABLES) {
+        const after = counts[tbl];
+        const before = expectedCounts ? expectedCounts[tbl] : undefined;
+        const match = expectedCounts ? before === after : after !== null;
+        if (!match) hasMismatch = true;
+        comparison[tbl] = expectedCounts
+            ? { before, after, match: match ? 'OK' : 'MISMATCH' }
+            : { after, status: after !== null ? 'OK' : 'MISSING' };
+    }
+    console.table(comparison);
+
+    console.log(`4. Перевірка наявності views та функцій у "${targetDb}"...`);
+    const checkClient = new Client({ connectionString: targetUrl.toString(), ssl });
+    await checkClient.connect();
+    try {
+        const { rows: viewRows } = await checkClient.query(
+            `SELECT viewname FROM pg_views WHERE schemaname = 'public' AND viewname = ANY($1::text[])`,
+            [EXPECTED_VIEWS]
+        );
+        const foundViews = new Set(viewRows.map(r => r.viewname));
+        const missingViews = EXPECTED_VIEWS.filter(v => !foundViews.has(v));
+
+        const { rows: fnRows } = await checkClient.query(
+            `SELECT DISTINCT p.proname
+             FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE n.nspname = 'public' AND p.proname = ANY($1::text[])`,
+            [EXPECTED_FUNCTIONS]
+        );
+        const foundFns = new Set(fnRows.map(r => r.proname));
+        const missingFns = EXPECTED_FUNCTIONS.filter(f => !foundFns.has(f));
+
+        if (missingViews.length) {
+            console.error('Відсутні views після відновлення:', missingViews.join(', '));
+            hasMismatch = true;
+        }
+        if (missingFns.length) {
+            console.error('Відсутні функції після відновлення:', missingFns.join(', '));
+            hasMismatch = true;
+        }
+        if (!missingViews.length && !missingFns.length) {
+            console.log(`Views (${EXPECTED_VIEWS.length}) та функції (${EXPECTED_FUNCTIONS.length}) перевірено — усе на місці.`);
+        }
+    } finally {
+        await checkClient.end();
+    }
+
+    if (result.status !== 0 || hasMismatch) {
+        console.error('Перевірка відновлення виявила помилки або розбіжності!');
+        process.exit(1);
+    }
+
+    console.log('Відновлення та верифікація пройшли успішно.');
 })().catch((err) => {
     console.error('Restore failed:', err.message);
     process.exit(1);

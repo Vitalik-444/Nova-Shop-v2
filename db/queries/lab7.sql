@@ -71,7 +71,7 @@ WHERE oi.quantity >= 5
 ORDER BY oi.price_at_purchase DESC, oi.order_id DESC, oi.product_id DESC
     LIMIT 50;
 
--- 8. Мета: серверний пошук каталогу з pg_trgm + фільтром за категорією, ціною та наявністю (міграція 025)
+-- 8. Мета: серверний пошук каталогу з pg_trgm + фільтром за категорією, ціною та наявністю (міграція 025), план «після»
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT p.id, p.title, p.price, p.stock, c.name AS category
 FROM products p
@@ -80,4 +80,51 @@ WHERE p.title ILIKE '%phone%'
   AND p.stock > 0
   AND p.price BETWEEN 100 AND 1500
 ORDER BY p.price ASC, p.id ASC
+LIMIT 12 OFFSET 0;
+
+-- 9. Мета: порівняння планів «до» (без індексів) і «після» для індексів 009 та 025
+BEGIN;
+SET LOCAL enable_indexscan = off;
+SET LOCAL enable_bitmapscan = off;
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT oi.order_id, p.title, oi.quantity, oi.price_at_purchase
+FROM order_items oi
+         JOIN products p ON p.id = oi.product_id
+WHERE oi.quantity >= 5
+ORDER BY oi.price_at_purchase DESC
+    LIMIT 50;
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT oi.order_id, oi.quantity, oi.price_at_purchase
+FROM order_items oi
+WHERE oi.product_id = 706
+ORDER BY oi.price_at_purchase DESC;
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT p.id, p.title, p.price, p.stock
+FROM products p
+WHERE p.title ILIKE '%phone%'
+  AND p.stock > 0
+  AND p.price BETWEEN 100 AND 1500
+ORDER BY p.price ASC, p.id ASC
+LIMIT 12;
+COMMIT;
+
+-- 10. Мета: реальний пошуковий запит із server/routes/products.js (7 умов OR через ILIKE '%q%')
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT p.id, p.title, p.price, p.stock, c.name AS category, u.full_name AS seller
+FROM products p
+JOIN categories c ON c.id = p.category_id
+JOIN users u ON u.id = p.seller_id
+WHERE (
+    p.title ILIKE '%phone%'
+    OR p.description ILIKE '%phone%'
+    OR COALESCE(p.attributes->>'title_uk', '') ILIKE '%phone%'
+    OR COALESCE(p.attributes->>'description_uk', '') ILIKE '%phone%'
+    OR COALESCE(p.attributes->>'brand', '') ILIKE '%phone%'
+    OR c.name ILIKE '%phone%'
+    OR u.full_name ILIKE '%phone%'
+)
+ORDER BY p.id ASC
 LIMIT 12 OFFSET 0;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
-import { getProduct, getProductsCached, getProductReviews, submitProductReview } from "../api";
+import { deleteProductReview, getProduct, getProductsCached, getProductReviews, submitProductReview } from "../api";
 import { translateMetaText } from "../i18n/productTranslations";
 import Stars from "../components/Stars";
 import ProductRow from "../components/ProductRow";
@@ -886,8 +886,28 @@ export default function Product() {
                                   </span>
                                 </div>
                               </div>
-                              <div className="nv-review-rating-badge">
+                              <div className="nv-review-rating-badge" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                                 <Stars value={review.rating} size="15px" />
+                                {(isOwn || user?.role === "admin" || user?.role === "moderator") && (
+                                  <button
+                                    type="button"
+                                    className="admin-icon-btn"
+                                    title={language === "en" ? "Delete review" : "Видалити відгук"}
+                                    onClick={async () => {
+                                      const res = await deleteProductReview(
+                                        isOwn ? { productId } : { reviewId: review.id }
+                                      );
+                                      if (res.success) {
+                                        showToast(language === "en" ? "Review deleted" : "Відгук видалено");
+                                        onReviewSaved();
+                                      } else {
+                                        showToast(res.message || "Error", "error");
+                                      }
+                                    }}
+                                  >
+                                    <i className="fa-solid fa-trash"></i>
+                                  </button>
+                                )}
                               </div>
                             </div>
                             <div className="nv-review-message">

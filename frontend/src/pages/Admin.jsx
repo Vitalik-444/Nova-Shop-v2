@@ -2,11 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import {
+  adminDeleteCategory,
   adminDeleteProduct,
   adminDeleteUser,
+  adminGetCategoriesTree,
   adminGetOrders,
   adminGetStats,
   adminGetUsers,
+  adminSaveCategory,
   adminSaveProduct,
   adminUpdateOrderStatus,
   adminUpdateUserRole,
@@ -755,6 +758,148 @@ function AdminUsers() {
   );
 }
 
+function AdminCategories() {
+  const { showToast, language } = useApp();
+  const isEn = language === "en";
+  const [categories, setCategories] = useState(null);
+  const [editingId, setEditingId] = useState(0);
+  const [name, setName] = useState("");
+  const [parentId, setParentId] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setCategories(await adminGetCategoriesTree());
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const resetForm = () => {
+    setEditingId(0);
+    setName("");
+    setParentId("");
+  };
+
+  const onEdit = cat => {
+    setEditingId(cat.id);
+    setName(cat.name);
+    setParentId(cat.parentId ? String(cat.parentId) : "");
+  };
+
+  const onSave = async event => {
+    event.preventDefault();
+    if (!name.trim()) return;
+    setSaving(true);
+    const result = await adminSaveCategory({
+      id: editingId || undefined,
+      name: name.trim(),
+      parentId: parentId ? Number(parentId) : null
+    });
+    setSaving(false);
+    if (result.success) {
+      showToast(isEn ? "Category saved" : "Категорію збережено");
+      resetForm();
+      load();
+    } else {
+      showToast(result.message || (isEn ? "Failed to save category" : "Помилка збереження категорії"), "error");
+    }
+  };
+
+  const onDelete = async cat => {
+    const confirmMsg = isEn
+      ? `Delete category "${cat.name}"?`
+      : `Видалити категорію «${cat.name}»?`;
+    if (!window.confirm(confirmMsg)) return;
+    const result = await adminDeleteCategory(cat.id);
+    if (result.success) {
+      showToast(isEn ? "Category deleted" : "Категорію видалено");
+      if (editingId === cat.id) resetForm();
+      load();
+    } else {
+      showToast(result.message || (isEn ? "Failed to delete category" : "Помилка видалення категорії"), "error");
+    }
+  };
+
+  if (categories === null) return <div className="empty-state">{isEn ? "Loading..." : "Завантаження..."}</div>;
+
+  return (
+    <div style={{ display: "grid", gap: "16px" }}>
+      <form className="admin-card" onSubmit={onSave} style={{ padding: "16px", display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "flex-end" }}>
+        <div style={{ flex: "1 1 220px" }}>
+          <label className="form-label">{isEn ? "Category slug / name" : "Назва / slug категорії"}</label>
+          <input
+            className="form-input"
+            value={name}
+            onChange={e => setName(e.target.value)}
+            placeholder="smartphones"
+            required
+          />
+        </div>
+        <div style={{ flex: "1 1 220px" }}>
+          <label className="form-label">{isEn ? "Parent category" : "Батьківська категорія"}</label>
+          <select className="form-input" value={parentId} onChange={e => setParentId(e.target.value)}>
+            <option value="">{isEn ? "— Root category —" : "— Коренева категорія —"}</option>
+            {categories
+              .filter(c => c.id !== editingId)
+              .map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.path}
+                </option>
+              ))}
+          </select>
+        </div>
+        <div style={{ display: "flex", gap: "8px" }}>
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {editingId ? (isEn ? "Update" : "Оновити") : (isEn ? "Add" : "Додати")}
+          </button>
+          {editingId > 0 && (
+            <button type="button" className="btn btn-secondary" onClick={resetForm}>
+              {isEn ? "Cancel" : "Скасувати"}
+            </button>
+          )}
+        </div>
+      </form>
+
+      <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>{isEn ? "Level" : "Рівень"}</th>
+              <th>{isEn ? "Hierarchy path (CTE)" : "Ієрархічний шлях (CTE)"}</th>
+              <th>{isEn ? "Products" : "Товарів"}</th>
+              <th>{isEn ? "Actions" : "Дії"}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {categories.map(cat => (
+              <tr key={cat.id}>
+                <td>#{cat.id}</td>
+                <td>L{cat.level}</td>
+                <td style={{ paddingLeft: `${12 + (cat.level - 1) * 18}px`, fontWeight: cat.level === 1 ? 600 : 400 }}>
+                  {cat.path}
+                </td>
+                <td>{cat.productsCount}</td>
+                <td>
+                  <div style={{ display: "flex", gap: "6px" }}>
+                    <button className="admin-icon-btn" title={isEn ? "Edit" : "Редагувати"} onClick={() => onEdit(cat)}>
+                      <i className="fa-solid fa-pen"></i>
+                    </button>
+                    <button className="admin-icon-btn" title={isEn ? "Delete" : "Видалити"} onClick={() => onDelete(cat)}>
+                      <i className="fa-solid fa-trash"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function Admin() {
   const { t, user, ready, showToast } = useApp();
   const navigate = useNavigate();
@@ -801,12 +946,17 @@ export default function Admin() {
             <i className="fa-solid fa-users" style={{ marginRight: "6px" }}></i>
             {t("users")}
           </button>
+          <button className={`admin-tab${tab === "categories" ? " active" : ""}`} onClick={() => setTab("categories")}>
+            <i className="fa-solid fa-sitemap" style={{ marginRight: "6px" }}></i>
+            {t("categories") || "Категорії"}
+          </button>
         </div>
 
         {tab === "stats" && <AdminStats />}
         {tab === "orders" && <AdminOrders />}
         {tab === "products" && <AdminProducts />}
         {tab === "users" && <AdminUsers />}
+        {tab === "categories" && <AdminCategories />}
       </div>
     </section>
   );

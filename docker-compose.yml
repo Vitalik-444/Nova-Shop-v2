@@ -1,6 +1,16 @@
 services:
   db:
     image: postgres:18
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "work_mem=8MB"
+      - "-c"
+      - "effective_cache_size=512MB"
+      - "-c"
+      - "log_min_duration_statement=200"
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: myproject

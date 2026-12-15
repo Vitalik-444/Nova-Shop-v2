@@ -1,0 +1,54 @@
+name: Database CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  db-smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: myproject
+        ports:
+          - "5433:5432"
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Initialize app_user role
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -p 5433 -U postgres -d myproject -f db/docker/init/01_app_user.sql
+
+      - name: Run migrations and seed
+        env:
+          DATABASE_MIGRATOR_URL: postgres://postgres:postgres@localhost:5433/myproject
+        run: |
+          npm run db:migrate:demo
+          npm run db:seed
+
+      - name: Run database smoke tests
+        env:
+          DATABASE_URL: postgres://app_user:app_pass@localhost:5433/myproject
+          DATABASE_MIGRATOR_URL: postgres://postgres:postgres@localhost:5433/myproject
+        run: npm run db:smoke

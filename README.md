@@ -90,7 +90,7 @@ NovaShop provides a complete shopping flow — catalog browsing, favorites, cart
 │   ├── lib/mapping.js        # Mapping between frontend contract and DB schema
 │   └── routes/               # auth, products, cart, favorites, orders, reviews, admin
 ├── db/
-│   ├── sql/                  # Forward-only migrations 001–026
+│   ├── sql/                  # Forward-only migrations 001–031
 │   ├── backup/               # Backup & restore guide (pg_dump / pg_restore)
 │   ├── docker/init/          # Creates the restricted app_user role on first start
 │   ├── queries/              # Lab queries (lab4, lab5, lab7)
@@ -131,11 +131,11 @@ npm install
 # 3. Start PostgreSQL (and pgAdmin) in Docker
 docker compose up -d
 
-# 4. Apply the database schema (migrations 001–012)
+# 4. Apply the database schema (migrations 001–031)
 npm run db:migrate
 
-# 5. (Optional) Import data from the legacy MySQL database
-npm run db:import-mysql
+# 5. (Optional) Seed demo data
+npm run db:seed
 
 # 6. Start the application
 npm start
@@ -195,11 +195,11 @@ All settings are read from `.env`.
 
 ### Schema
 
-The core schema consists of 12 tables:
+The core schema consists of 14 tables (including `schema_migrations`):
 
-`users` · `categories` · `products` · `orders` · `order_items` · `user_cart` · `user_favorites` · `product_reviews` · `orders_audit` · `product_discounts_audit` · `user_viewed_products` · `schema_migrations`
+`users` · `categories` · `products` · `orders` · `order_items` · `user_cart` · `user_favorites` · `user_viewed_products` · `product_reviews` · `password_reset_tokens` · `assistant_logs` · `orders_audit` · `product_discounts_audit` · `schema_migrations`
 
-plus the views `order_totals` and `cart_summary`, the stored functions `product_reviews_history()`, `check_and_reserve_stock()`, `update_product_discount()`, and triggers.
+plus the views `order_totals`, `cart_summary`, `admin_stats_overview`, `admin_stats_category_sales`, the stored functions `product_reviews_history()`, `check_and_reserve_stock()`, `update_product_discount()`, `delete_user_account()`, and integrity/audit triggers.
 
 Flexible storefront data (brand, SKU, thumbnail, gallery, discount, base rating, warranty, shipping and return policy) is stored in `products.attributes` (`jsonb`, GIN-indexed). Customer contact and delivery details are stored in `orders.customer_data` (`jsonb`).
 
@@ -236,6 +236,11 @@ Migrations live in `db/sql/` and follow a strict **forward-only** rule:
 | `024`     | Least-privilege `app_user` grants & `SECURITY DEFINER` audit |
 | `025`     | `pg_trgm` title index, composite `(category_id, price)` & partial in-stock index |
 | `026`     | Drop duplicate `products.category` column (3NF normalization) |
+| `027`     | Password reset tokens table (`password_reset_tokens`)        |
+| `028`     | Admin promotion placeholder (credentials moved to `.env` / manual SQL) |
+| `029`     | Order status transition integrity trigger + stock return on cancel, `categories` CRUD grants |
+| `030`     | `delete_user_account()` `SECURITY DEFINER` function & revoke direct `DELETE ON users` |
+| `031`     | Drop unused FTS index `idx_products_title_desc_fts`          |
 
 ### Least-privilege access
 
@@ -305,12 +310,7 @@ BASE_URL=http://localhost:3000 ADMIN_EMAIL=admin@example.com ADMIN_PASS=secret n
 
 ## Migrating from the Legacy MySQL Version
 
-`npm run db:import-mysql` copies all data from the original MySQL `novashop` database into PostgreSQL.
-
-- **IDs and bcrypt hashes are preserved**, so existing users can sign in with their old passwords.
-- The import runs in **one transaction** — everything is imported, or nothing is.
-- Rows that violate the new constraints (e.g. price ≤ 0, order items referencing deleted products) are skipped and listed as warnings.
-- To re-import over a populated database, use `npm run db:import-mysql -- --truncate`.
+Earlier iterations of NovaShop ran on MySQL. All schema and data have since been migrated to PostgreSQL via `db/sql/001`–`031` and `scripts/seed.js`.
 
 **Schema mapping highlights**
 

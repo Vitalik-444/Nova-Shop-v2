@@ -17,7 +17,12 @@ const TABLES = [
     'products',
     'orders',
     'order_items',
+    'user_cart',
+    'user_favorites',
+    'user_viewed_products',
     'product_reviews',
+    'password_reset_tokens',
+    'assistant_logs',
     'orders_audit',
     'product_discounts_audit',
 ];
@@ -78,8 +83,15 @@ function hasLocalBinary(bin) {
         process.exit(result.status || 1);
     }
 
+    const metaFile = `${outFile}.meta.json`;
+    fs.writeFileSync(metaFile, JSON.stringify({
+        createdAt: new Date().toISOString(),
+        dumpFile: path.basename(outFile),
+        counts,
+    }, null, 2));
+
     const sizeKb = (fs.statSync(outFile).size / 1024).toFixed(1);
-    console.log(`Готово! Розмір файлу: ${sizeKb} KB`);
+    console.log(`Готово! Розмір файлу: ${sizeKb} KB (метадані: ${path.relative(process.cwd(), metaFile)})`);
 })().catch((err) => {
     console.error('Backup failed:', err.message);
     process.exit(1);

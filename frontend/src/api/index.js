@@ -128,6 +128,10 @@ export function submitProductReview(productId, rating, comment) {
   return safe(() => send(`${REVIEWS_URL}?action=add`, { productId, rating, comment }), NETWORK_ERROR);
 }
 
+export function deleteProductReview({ productId, reviewId }) {
+  return safe(() => send(`${REVIEWS_URL}?action=delete`, { productId, reviewId }), NETWORK_ERROR);
+}
+
 export function fetchMe() {
   return safe(async () => {
     const data = await request(`${AUTH_URL}?action=me`);
@@ -257,4 +261,17 @@ export function adminUpdateUserRole(id, role) {
 
 export function adminDeleteUser(id) {
   return adminPost("userDelete", { id });
+}
+
+export async function adminGetCategoriesTree() {
+  const data = await adminGet("categoriesTree");
+  return data.success ? data.categories : [];
+}
+
+export function adminSaveCategory(category) {
+  return adminPost("categorySave", category);
+}
+
+export function adminDeleteCategory(id) {
+  return adminPost("categoryDelete", { id });
 }

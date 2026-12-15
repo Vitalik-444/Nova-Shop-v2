@@ -161,8 +161,13 @@ router.all('/', async (req, res) => {
 
                     for (const p of prods) {
                         const quantity = qty.get(p.id);
-                        if (p.stock < quantity) {
-                            throw new StockError(`Недостаточно товара «${p.title}» на складе: осталось ${p.stock}, в заказе ${quantity}`);
+                        try {
+                            await client.query('SELECT check_and_reserve_stock($1, $2)', [p.id, quantity]);
+                        } catch (stockErr) {
+                            if (stockErr.code === '23514' || stockErr.code === 'P0002') {
+                                throw new StockError(`Недостаточно товара «${p.title}» на складе: осталось ${p.stock}, в заказе ${quantity}`);
+                            }
+                            throw stockErr;
                         }
                         const price = Number(p.price);
                         total += price * quantity;
@@ -214,13 +219,14 @@ router.all('/', async (req, res) => {
         if (action === 'list') {
             if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Необходимо авторизоваться' });
 
-            // сума замовлення рахується з order_items, як і у view order_totals
+            // сума замовлення береться з view order_totals
             const { rows: orders } = await db.query(
                 `SELECT o.id, o.status, o.created_at,
-                        COALESCE(SUM(oi.quantity * oi.price_at_purchase), 0) AS total
-                 FROM orders o LEFT JOIN order_items oi ON oi.order_id = o.id
+                        COALESCE(ot.total_amount, 0) AS total
+                 FROM orders o
+                 LEFT JOIN order_totals ot ON ot.order_id = o.id
                  WHERE o.buyer_id = $1
-                 GROUP BY o.id ORDER BY o.created_at DESC, o.id DESC`, [req.session.user_id]);
+                 ORDER BY o.created_at DESC, o.id DESC`, [req.session.user_id]);
 
             const itemsByOrder = {};
             if (orders.length) {

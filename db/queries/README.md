@@ -56,65 +56,40 @@
 
 ## Як запустити
 
-Передумови: Docker Desktop і .NET SDK 9+ (`dotnet --version`).
+Передумови: Docker Desktop та Node.js 18+.
 
 ```bash
 docker compose up -d
-dotnet run --project src/App -- migrate
-dotnet run --project src/App -- smoke
+npm run db:migrate
+npm run db:smoke
 ```
 
-Перша команда піднімає PostgreSQL і pgAdmin у контейнерах. Друга застосовує всі міграції з `sql/` по порядку від ролі-мігратора (`postgres`) і виводить список застосованих файлів. Третя підключається від ролі `app_user` з мінімальними правами, друкує `current_user`, кількість застосованих міграцій, кількість рядків у кожній таблиці та підтверджує, що змінити схему від цієї ролі не можна (`42501 permission denied`).
+Перша команда піднімає PostgreSQL і pgAdmin у контейнерах. Друга застосовує всі міграції з `db/sql/` по порядку від ролі-мігратора (`postgres`). Третя перевіряє API та роботу БД від ролі `app_user` з мінімальними правами.
 
-Власний параметризований запит — товари категорії, наявні в продавця:
+Для прямого виконання SQL-файлів лабораторних (`lab4.sql`, `lab5.sql`, `lab7.sql`):
 
 ```bash
-dotnet run --project src/App -- stock <category_id> <seller_id>
+docker compose exec -T db psql -U postgres -d myproject -v ON_ERROR_STOP=1 < db/queries/lab5.sql
+docker compose exec -T db psql -U postgres -d myproject -v ON_ERROR_STOP=1 < db/queries/lab7.sql
 ```
-
-Наприклад: `dotnet run --project src/App -- stock 2 1`.
-
-### Лабораторна 4: CRUD і пошук
-
-CRUD для користувачів і товарів (усі DML — з `RETURNING`, помилки FK/UNIQUE/CHECK — людською мовою):
-
-```bash
-dotnet run --project src/App -- user-add "Іваненко Іван" ivan@ex.ua hash123 buyer
-dotnet run --project src/App -- user-list
-dotnet run --project src/App -- user-update 5 --email new@ex.ua
-dotnet run --project src/App -- user-delete 5
-
-dotnet run --project src/App -- product-add 1 2 "Xiaomi Redmi Note 13" "Смартфон, 128 ГБ" 8999.00 12
-dotnet run --project src/App -- product-list
-dotnet run --project src/App -- product-update 10 --price 7999.00
-dotnet run --project src/App -- product-update 10 --stock 5
-dotnet run --project src/App -- product-delete 10
-```
-
-Пошук товарів із необов'язковими фільтрами (текст, категорія, діапазон ціни), сортуванням із білого списку та пагінацією:
-
-```bash
-dotnet run --project src/App -- product-search --q телефон --price-from 1000 --price-to 10000 --sort price --page 1 --page-size 10
-```
-
-Прапорці `--q`, `--category`, `--price-from`, `--price-to`, `--sort`, `--page`, `--page-size` — усі опційні; відсутній фільтр не звужує вибірку. Вивід завершується рядком «сторінка X з Y (всього N)».
 
 ### Відтворення з нуля
 
-Якщо оновлювали `docker/init/*` або хочете перевірити повну відтворюваність:
+Якщо оновлювали `db/docker/init/*` або хочете перевірити повну відтворюваність:
 
 ```bash
 docker compose down -v
 docker compose up -d
-dotnet run --project src/App -- migrate
-dotnet run --project src/App -- smoke
+npm run db:migrate:demo
+npm run db:seed
+npm run db:smoke
 ```
 
 `down -v` видаляє том з даними, тому роль `app_user` і схема створюються заново з нуля.
 
 ### Підключення
 
-Рядки підключення лежать у `src/App/appsettings.json` і перевизначаються змінними середовища `DB_MIGRATOR` / `DB_APP`, якщо вони задані. Паролі й хости для реального проєкту тримайте в змінних середовища або User Secrets, а не в коді.
+Рядки підключення задаються у `.env` (див. `.env.example`): `DATABASE_URL` (роль `app_user`) та `DATABASE_MIGRATOR_URL` (роль `postgres`).
 
 ### Типові збої
 
@@ -124,35 +99,22 @@ dotnet run --project src/App -- smoke
 
 ### Статистичні звіти (Лабораторна робота №5)
 
-Для отримання аналітичних звітів використовується команда `report`:
-
-```bash
-# Довідка та список доступних звітів
-dotnet run --project src/App -- report
-
-# Динаміка додавання товарів по місяцях (з фільтрацією за датою та мінімальною кількістю)
-dotnet run --project src/App -- report products-by-month --since 2024-01-01 --until 2026-12-31 --min-added 2
-
-# Топ найдорожчих товарів у каталозі
-dotnet run --project src/App -- report top-expensive --limit 5
-
-# Дерево категорій із кількістю товарів на кожному рівні
-dotnet run --project src/App -- report category-tree --max-depth 5
-```
+Аналітичні запити та рекурсивний CTE (дерево категорій) містяться у `db/queries/lab5.sql` і підключені в адмін-панелі (`GET /api/admin.php?action=statistics` та `GET /api/admin.php?action=categoriesTree`).
 
 ### Серверна логіка та транзакції (Лабораторна робота №6)
 
-Нові об'єкти бази додано міграціями `sql/006_views.sql`, `sql/007_functions.sql`, `sql/008_orders_audit.sql`:
+Об'єкти бази додано міграціями `db/sql/006_views.sql`, `db/sql/007_functions.sql`, `db/sql/008_orders_audit.sql`, `db/sql/029_order_status_integrity_and_categories_crud.sql`, `db/sql/030_least_privilege_users_and_moderator.sql`:
 
-- view `order_totals` (JOIN замовлень, користувачів і позицій, сума замовлення обчислюється у view) і `cart_summary`;
-- табличну функцію `product_reviews_history(product_id, limit)` і скалярну `check_and_reserve_stock(product_id, quantity)` з `RAISE EXCEPTION ... USING ERRCODE` для некоректного аргументу;
-- тригер `orders_audit_trg` (`AFTER INSERT OR DELETE OR UPDATE OF status`, `FOR EACH ROW`), який пише `to_jsonb(OLD)` і `to_jsonb(NEW)` у таблицю `orders_audit`.
+- view `order_totals`, `cart_summary`, `admin_stats_overview`, `admin_stats_category_sales`;
+- табличну функцію `product_reviews_history(product_id, limit)` і скалярну `check_and_reserve_stock(product_id, quantity)`, а також `SECURITY DEFINER`-функції `update_product_discount()` та `delete_user_account()`;
+- тригери `orders_audit_trg` (`AFTER INSERT OR DELETE OR UPDATE OF status`) та `trg_orders_status_integrity` (`BEFORE UPDATE OF status`, перевіряє переходи статусів та повертає `stock` при `cancelled`).
 
 ### Мінімальні права ролі `app_user` та демонстрація відмови (Лабораторна робота №8)
 
-Міграція `db/sql/024_least_privilege_app_user.sql` застосовує принцип найменших привілеїв для `app_user`:
+Міграції `024_least_privilege_app_user.sql`, `029` та `030` застосовують принцип найменших привілеїв для `app_user`:
 - `orders_audit`, `product_discounts_audit` — лише `SELECT` (запис відбувається через `SECURITY DEFINER` тригер/функцію);
 - `orders` — `SELECT, INSERT, UPDATE` (без `DELETE`); `order_items` — `SELECT, INSERT` (без `UPDATE, DELETE`);
+- `users` — `SELECT, INSERT, UPDATE` (без прямого `DELETE`, видалення йде через `SECURITY DEFINER`-функцію `delete_user_account()`);
 - `schema_migrations` — доступ заборонено повністю; DDL (`ALTER TABLE`, `DROP TABLE`) — заборонено.
 
 Приклад перевірки відмови (`42501 permission denied`) від імені `app_user`:
@@ -164,9 +126,11 @@ SET ROLE app_user;
 DELETE FROM orders_audit WHERE id = 1;
 -- ERROR:  permission denied for table orders_audit
 
--- 2. Спроба видалити замовлення:
+-- 2. Спроба видалити замовлення або користувача напряму:
 DELETE FROM orders WHERE id = 1;
 -- ERROR:  permission denied for table orders
+DELETE FROM users WHERE id = 1;
+-- ERROR:  permission denied for table users
 
 -- 3. Спроба змінити схему:
 ALTER TABLE products ADD COLUMN test_col text;
@@ -175,15 +139,4 @@ ALTER TABLE products ADD COLUMN test_col text;
 RESET ROLE;
 ```
 
-
-Транзакційна команда `checkout` оформлює замовлення трьома кроками в одній транзакції (замовлення, позиція, списання залишку). Перевірка залишку йде під замком `SELECT ... FOR UPDATE`, при `40001` та `40P01` уся транзакція повторюється (до 3 спроб).
-
-```bash
-dotnet run --project src/App -- orders 1
-dotnet run --project src/App -- reviews 1 5
-dotnet run --project src/App -- check-stock 1 2
-dotnet run --project src/App -- checkout 1 1 2
-dotnet run --project src/App -- checkout 1 1 2 --unsafe
-```
-
-Прапорець `--unsafe` запускає версію без транзакції: збій між кроками залишає замовлення й позицію без списання залишку. Її використовують для демонстрації на захисті.
+Оформлення замовлення (`POST /api/orders.php?action=create`) виконується в одній транзакції з блокуванням `SELECT ... FOR UPDATE`, викликом `check_and_reserve_stock()`, створенням `orders` / `order_items`, списанням `stock` та очищенням `user_cart`.
