@@ -66,7 +66,7 @@ function client() {
     ok((await u('favorites', 'sync', { body: [{ id: p.id }] })).success && (await u('favorites', 'list')).favorites[0]?.id === p.id, 'favorites sync/list');
 
     console.log('Замовлення');
-    const customer = { name: 'A', surname: 'B', phone: '1', email, city: 'Kyiv', postcode: '01001', address: 'Main 1', delivery: 'courier', payment: 'card' };
+    const customer = { name: 'A', surname: 'B', phone: '+380501234567', email, city: 'Kyiv', postcode: '01001', address: 'Main 1', delivery: 'courier', payment: 'card' };
     const tooMany = await u('orders', 'create', { body: { customer, items: [{ id: p.id, quantity: p.stock + 1 }] } });
     ok(tooMany.status === 409, `перевищення залишку → 409 («${tooMany.message}»)`);
     const created = await u('orders', 'create', { body: { customer, items: [{ id: p.id, quantity: 2 }] } });
