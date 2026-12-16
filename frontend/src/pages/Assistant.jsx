@@ -10,12 +10,6 @@ const ABILITIES = [
   { icon: "fa-language", title: "aiAbility6Title", text: "aiAbility6Text" },
 ];
 
-const GALLERY = [
-  { src: "/images/nova-lounge.jpg", alt: "Nova — AI-помічник" },
-  { src: "/images/nova-portrait.jpg", alt: "Nova — Портрет" },
-  { src: "/images/nova-banner.jpg", alt: "NovaShop — Твій інтернет-магазин", wide: true },
-];
-
 export default function Assistant() {
   const { t } = useApp();
 
@@ -76,18 +70,6 @@ export default function Assistant() {
             </button>
           ))}
         </div>
-      </section>
-
-      <section className="ai-gallery">
-        {GALLERY.map((item) => (
-          <img
-            key={item.src}
-            src={item.src}
-            alt={item.alt}
-            className={item.wide ? "ai-gallery-wide" : ""}
-            loading="lazy"
-          />
-        ))}
       </section>
     </div>
   );
