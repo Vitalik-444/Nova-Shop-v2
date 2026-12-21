@@ -721,7 +721,7 @@ function AdminUsers() {
                   </td>
                   <td>
                     <span className={`admin-role-badge admin-role-${user.role}`}>
-                      {user.role === "admin" ? t("admin") : user.role === "moderator" ? "Moderator" : t("user")}
+                      {user.role === "admin" ? t("admin") : user.role === "moderator" ? t("moderator") : t("user")}
                     </span>
                   </td>
                   <td>{formatOrderDate(user.created_at, language)}</td>
@@ -736,7 +736,7 @@ function AdminUsers() {
                         onChange={e => onChangeRole(user, e.target.value)}
                       >
                         <option value="user">{t("user")}</option>
-                        <option value="moderator">Moderator</option>
+                        <option value="moderator">{t("moderator")}</option>
                         <option value="admin">{t("admin")}</option>
                       </select>
                       <button

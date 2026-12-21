@@ -1,1 +1,0 @@
-import{j as t}from"./index-DM8C-uLW.js";import{S as i}from"./SettingsView-D4WnzDUQ.js";import"./format-DDBXXK_X.js";function n(){return t.jsx("div",{className:"container",style:{padding:"40px 0 60px"},children:t.jsx(i,{})})}export{n as default};
