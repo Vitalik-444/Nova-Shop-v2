@@ -4981,6 +4981,27 @@ html[data-effects="off"] .theme-effects {
     text-align: center;
 }
 
+.theme-toggle-btn {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--background);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+
+.theme-toggle-btn:hover {
+    border-color: var(--green);
+    color: var(--green);
+}
+
 .settings-reset {
     display: inline-flex;
     align-items: center;

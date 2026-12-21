@@ -75,6 +75,16 @@ export default function SettingsView() {
   } = useApp();
 
   const [doneAction, setDoneAction] = useState("");
+  const [showAllThemes, setShowAllThemes] = useState(false);
+
+  const INITIAL_THEMES_COUNT = 6;
+  const activeFamily = getThemeFamily(theme);
+  const baseThemes = THEME_FAMILIES.slice(0, INITIAL_THEMES_COUNT);
+  const visibleThemes = showAllThemes
+    ? THEME_FAMILIES
+    : baseThemes.includes(activeFamily)
+      ? baseThemes
+      : [...baseThemes.slice(0, INITIAL_THEMES_COUNT - 1), activeFamily];
 
   const triggerDone = (id, fn) => {
     fn();
@@ -294,9 +304,9 @@ export default function SettingsView() {
               <span>{t("settingsThemeHint")}</span>
             </div>
             <div className="theme-grid" role="radiogroup" aria-label={t("settingsTheme")}>
-              {THEME_FAMILIES.map(family => {
+              {visibleThemes.map(family => {
                 const isDark = isDarkTheme(theme);
-                const isActive = getThemeFamily(theme) === family;
+                const isActive = activeFamily === family;
                 const themeName = t(`theme.${family}`) || family;
                 return (
                   <button
@@ -337,6 +347,19 @@ export default function SettingsView() {
                 );
               })}
             </div>
+            {THEME_FAMILIES.length > INITIAL_THEMES_COUNT && (
+              <button
+                type="button"
+                className="theme-toggle-btn"
+                onClick={() => setShowAllThemes(prev => !prev)}
+                aria-expanded={showAllThemes}
+              >
+                <i className={`fa-solid ${showAllThemes ? "fa-chevron-up" : "fa-chevron-down"}`} />
+                {showAllThemes
+                  ? t("settingsShowLessThemes")
+                  : `${t("settingsShowMoreThemes")} (${THEME_FAMILIES.length - visibleThemes.length})`}
+              </button>
+            )}
           </div>
 
           <SwitchRow
