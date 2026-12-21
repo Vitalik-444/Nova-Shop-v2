@@ -23,28 +23,34 @@ const publicUser = u => ({
     }
 });
 
-router.all('/', async (req, res) => {
-    const action = req.query.action || '';
-    const body = req.body || {};
-
+const handle = fn => async (req, res) => {
     try {
-        if (action === 'verify-reset-token') {
-            const token = typeof (req.query.token ?? body.token) === 'string'
-                ? (req.query.token ?? body.token).trim().toLowerCase()
-                : '';
-            if (!/^[a-f0-9]{64}$/i.test(token)) {
-                return res.json({ success: true, valid: false });
-            }
-            const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-            const validToken = await db.query(`
-                SELECT 1 FROM password_reset_tokens
-                WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
-                LIMIT 1
-            `, [tokenHash]);
-            return res.json({ success: true, valid: validToken.rowCount > 0 });
-        }
+        await fn(req, res);
+    } catch (error) {
+        console.error('Auth Error:', error);
+        return res.status(500).json({ success: false, message: 'Ошибка сервера' });
+    }
+};
 
-        if (action === 'request-password-reset') {
+router.get('/verify-reset-token', handle(async (req, res) => {
+    const body = req.body || {};
+    const token = typeof (req.query.token ?? body.token) === 'string'
+        ? (req.query.token ?? body.token).trim().toLowerCase()
+        : '';
+    if (!/^[a-f0-9]{64}$/i.test(token)) {
+        return res.json({ success: true, valid: false });
+    }
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const validToken = await db.query(`
+        SELECT 1 FROM password_reset_tokens
+        WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+        LIMIT 1
+    `, [tokenHash]);
+    return res.json({ success: true, valid: validToken.rowCount > 0 });
+}));
+
+router.post('/request-password-reset', handle(async (req, res) => {
+    const body = req.body || {};
             const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
             if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
                 return res.status(422).json({ success: false, message: 'Введіть коректну email-адресу' });
@@ -126,9 +132,10 @@ router.all('/', async (req, res) => {
             }
 
             return res.json({ success: true, message: genericMessage });
-        }
+}));
 
-        if (action === 'reset-password') {
+router.post('/reset-password', handle(async (req, res) => {
+    const body = req.body || {};
             const token = typeof body.token === 'string' ? body.token.trim().toLowerCase() : '';
             const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
             if (!/^[a-f0-9]{64}$/i.test(token)) {
@@ -165,9 +172,10 @@ router.all('/', async (req, res) => {
 
             if (!userId) return res.status(400).json({ success: false, message: 'Посилання для зміни пароля недійсне або застаріле.' });
             return res.json({ success: true, message: 'Пароль змінено. Тепер можна увійти.' });
-        }
+}));
 
-        if (action === 'register') {
+router.post('/register', handle(async (req, res) => {
+    const body = req.body || {};
             const name = (body.name || '').trim();
             const email = (body.email || '').trim().toLowerCase();
             const password = body.password || '';
@@ -222,9 +230,10 @@ router.all('/', async (req, res) => {
             }
 
             return res.json({ success: true, user });
-        }
+}));
 
-        if (action === 'login') {
+router.post('/login', handle(async (req, res) => {
+    const body = req.body || {};
             const email = (body.email || '').trim().toLowerCase();
             const password = body.password || '';
             if (!email || !password) return res.status(422).json({ success: false, message: 'Заполните все поля' });
@@ -239,18 +248,19 @@ router.all('/', async (req, res) => {
             req.session.user_id = user.id;
             req.session.role = roleToApi(user.role);
             return res.json({ success: true, user: publicUser(user) });
-        }
+}));
 
-        if (action === 'me') {
+router.get('/me', handle(async (req, res) => {
             if (!req.session.user_id) return res.json({ success: true, user: null });
 
             const { rows } = await db.query('SELECT id, full_name, email, role, phone, avatar_url, city, address, settings FROM users WHERE id = $1 LIMIT 1', [req.session.user_id]);
             const user = rows[0];
             if (user) req.session.role = roleToApi(user.role);
             return res.json({ success: true, user: user ? publicUser(user) : null });
-        }
+}));
 
-        if (action === 'update-profile') {
+router.patch('/profile', handle(async (req, res) => {
+    const body = req.body || {};
             if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Не авторизовано' });
 
             const name = (body.name || '').trim();
@@ -272,9 +282,10 @@ router.all('/', async (req, res) => {
             if (!rows.length) return res.status(404).json({ success: false, message: 'Користувача не знайдено' });
 
             return res.json({ success: true, user: publicUser(rows[0]), message: 'Профіль успішно оновлено' });
-        }
+}));
 
-        if (action === 'update-settings') {
+router.patch('/settings', handle(async (req, res) => {
+    const body = req.body || {};
             if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Не авторизовано' });
 
             const settings = body.settings;
@@ -293,9 +304,10 @@ router.all('/', async (req, res) => {
             if (!rows.length) return res.status(404).json({ success: false, message: 'Користувача не знайдено' });
 
             return res.json({ success: true, user: publicUser(rows[0]), message: 'Налаштування збережено' });
-        }
+}));
 
-        if (action === 'change-password') {
+router.post('/change-password', handle(async (req, res) => {
+    const body = req.body || {};
             if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Не авторизовано' });
 
             const oldPassword = body.oldPassword || '';
@@ -320,9 +332,10 @@ router.all('/', async (req, res) => {
             await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [newHash, req.session.user_id]);
 
             return res.json({ success: true, message: 'Пароль успішно змінено' });
-        }
+}));
 
-        if (action === 'send-test-email') {
+router.post('/send-test-email', handle(async (req, res) => {
+    const body = req.body || {};
             if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Не авторизовано' });
 
             const { rows } = await db.query('SELECT full_name, email, settings FROM users WHERE id = $1 LIMIT 1', [req.session.user_id]);
@@ -372,19 +385,12 @@ router.all('/', async (req, res) => {
                     message: isEn ? `Verification completed for ${u.email}` : `Перевірку завершено для ${u.email}`
                 });
             }
-        }
+}));
 
-        if (action === 'logout') {
-            req.session.destroy(() => {});
-            res.clearCookie('connect.sid');
-            return res.json({ success: true });
-        }
-
-        return res.status(404).json({ success: false, message: 'Неизвестное действие' });
-    } catch (error) {
-        console.error('Auth Error:', error);
-        return res.status(500).json({ success: false, message: 'Ошибка сервера' });
-    }
-});
+router.post('/logout', handle(async (req, res) => {
+    req.session.destroy(() => {});
+    res.clearCookie('connect.sid');
+    return res.json({ success: true });
+}));
 
 module.exports = router;

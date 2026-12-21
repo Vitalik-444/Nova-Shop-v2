@@ -17,12 +17,16 @@ async function requireAdmin(req, res, next) {
 
 router.use(requireAdmin);
 
-router.all('/', async (req, res) => {
-    const action = req.query.action || '';
-    const body = req.body || {};
-
+const handle = fn => async (req, res) => {
     try {
-        if (action === 'ordersList') {
+        await fn(req, res);
+    } catch (error) {
+        console.error('Admin Error:', error);
+        return res.status(500).json({ success: false, message: 'Ошибка сервера: ' + error.message });
+    }
+};
+
+router.get('/orders', handle(async (req, res) => {
             const { rows } = await db.query(
                 `SELECT o.id, o.status, o.created_at, o.customer_data,
                         COALESCE(ot.total_amount, 0) AS total,
@@ -42,10 +46,11 @@ router.all('/', async (req, res) => {
                 user_email: o.user_email || ''
             }));
             return res.json({ success: true, orders });
-        }
+}));
 
-        if (action === 'updateOrderStatus') {
-            const orderId = parseInt(body.id, 10) || 0;
+router.patch('/orders/:id/status', handle(async (req, res) => {
+            const body = req.body || {};
+            const orderId = parseInt(req.params.id || body.id, 10) || 0;
             const status = STATUS_TO_DB[(body.status || '').trim()];
 
             if (!orderId || !status) return res.status(422).json({ success: false, message: 'Некорректные данные' });
@@ -101,10 +106,11 @@ router.all('/', async (req, res) => {
             }
 
             return res.json({ success: true });
-        }
+}));
 
-        if (action === 'productSave') {
-            const id = parseInt(body.id, 10) || 0;
+const saveProduct = handle(async (req, res) => {
+            const body = req.body || {};
+            const id = parseInt(req.params.id || body.id, 10) || 0;
             const title = (body.title || '').trim();
             const category = (body.category || '').trim();
             const price = parseFloat(body.price) || 0;
@@ -156,10 +162,13 @@ router.all('/', async (req, res) => {
 
             if (!savedId) return res.status(404).json({ success: false, message: 'Товар не найден' });
             return res.json({ success: true, id: savedId });
-        }
+});
 
-        if (action === 'productDelete') {
-            const id = parseInt(body.id, 10) || 0;
+router.post('/products', saveProduct);
+router.put('/products/:id', saveProduct);
+
+router.delete('/products/:id', handle(async (req, res) => {
+            const id = parseInt(req.params.id, 10) || 0;
             if (!id) return res.status(422).json({ success: false, message: 'Некорректный id' });
             try {
                 await db.query('DELETE FROM products WHERE id = $1', [id]);
@@ -171,9 +180,9 @@ router.all('/', async (req, res) => {
                 throw e;
             }
             return res.json({ success: true });
-        }
+}));
 
-        if (action === 'statistics') {
+router.get('/statistics', handle(async (req, res) => {
             // 1. Загальний огляд (KPI)
             let overview = {
                 totalRevenue: 0,
@@ -414,9 +423,9 @@ router.all('/', async (req, res) => {
                     sellerCategoryRanking
                 }
             });
-        }
+}));
 
-        if (action === 'usersList') {
+router.get('/users', handle(async (req, res) => {
             const { rows } = await db.query(`
                 SELECT u.id, u.full_name, u.email, u.role, u.phone, u.city, u.created_at,
                        COUNT(DISTINCT o.id) AS orders_count,
@@ -439,10 +448,11 @@ router.all('/', async (req, res) => {
                 created_at: u.created_at
             }));
             return res.json({ success: true, users });
-        }
+}));
 
-        if (action === 'updateUserRole') {
-            const id = parseInt(body.id, 10) || 0;
+router.patch('/users/:id/role', handle(async (req, res) => {
+            const body = req.body || {};
+            const id = parseInt(req.params.id || body.id, 10) || 0;
             const role = (body.role || '').trim();
 
             if (!id || !['user', 'moderator', 'admin'].includes(role)) {
@@ -462,10 +472,10 @@ router.all('/', async (req, res) => {
                      WHERE id = $1 AND role IN ('admin', 'moderator')`, [id]);
             }
             return res.json({ success: true });
-        }
+}));
 
-        if (action === 'userDelete') {
-            const id = parseInt(body.id, 10) || 0;
+router.delete('/users/:id', handle(async (req, res) => {
+            const id = parseInt(req.params.id, 10) || 0;
             if (!id) return res.status(422).json({ success: false, message: 'Некорректный id' });
 
             if (id === req.session.user_id) {
@@ -494,9 +504,9 @@ router.all('/', async (req, res) => {
             }
 
             return res.json({ success: true });
-        }
+}));
 
-        if (action === 'categoriesTree') {
+router.get('/categories', handle(async (req, res) => {
             const { rows } = await db.query(`
                 WITH RECURSIVE category_tree AS (
                     SELECT id, name, parent_id,
@@ -530,10 +540,11 @@ router.all('/', async (req, res) => {
                     productsCount: Number(r.products_count)
                 }))
             });
-        }
+}));
 
-        if (action === 'categorySave') {
-            const id = parseInt(body.id, 10) || 0;
+const saveCategory = handle(async (req, res) => {
+            const body = req.body || {};
+            const id = parseInt(req.params.id || body.id, 10) || 0;
             const name = String(body.name || '').trim();
             const parentId = body.parentId !== undefined && body.parentId !== null && body.parentId !== ''
                 ? parseInt(body.parentId, 10) || null
@@ -565,10 +576,13 @@ router.all('/', async (req, res) => {
                 savedId = rows[0].id;
             }
             return res.json({ success: true, id: Number(savedId) });
-        }
+});
 
-        if (action === 'categoryDelete') {
-            const id = parseInt(body.id, 10) || 0;
+router.post('/categories', saveCategory);
+router.put('/categories/:id', saveCategory);
+
+router.delete('/categories/:id', handle(async (req, res) => {
+            const id = parseInt(req.params.id, 10) || 0;
             if (!id) return res.status(422).json({ success: false, message: 'Некорректный id' });
 
             try {
@@ -584,13 +598,6 @@ router.all('/', async (req, res) => {
                 throw e;
             }
             return res.json({ success: true });
-        }
-
-        return res.status(404).json({ success: false, message: 'Неизвестное действие' });
-    } catch (error) {
-        console.error('Admin Error:', error);
-        return res.status(500).json({ success: false, message: 'Ошибка сервера: ' + error.message });
-    }
-});
+}));
 
 module.exports = router;

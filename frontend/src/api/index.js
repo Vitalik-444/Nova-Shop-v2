@@ -1,11 +1,11 @@
-const PRODUCTS_URL = "/api/products.php";
-const ORDERS_URL = "/api/orders.php";
-const REVIEWS_URL = "/api/reviews.php";
-const ADMIN_URL = "/api/admin.php";
-const AUTH_URL = "/api/auth.php";
-const CART_URL = "/api/cart.php";
-const FAVORITES_URL = "/api/favorites.php";
-const VIEWED_URL = "/api/viewed.php";
+const PRODUCTS_URL = "/api/products";
+const ORDERS_URL = "/api/orders";
+const REVIEWS_URL = "/api/reviews";
+const ADMIN_URL = "/api/admin";
+const AUTH_URL = "/api/auth";
+const CART_URL = "/api/cart";
+const FAVORITES_URL = "/api/favorites";
+const VIEWED_URL = "/api/viewed";
 
 const NETWORK_ERROR = { success: false, message: "Ошибка сети" };
 
@@ -33,14 +33,14 @@ async function safe(task, fallback) {
 
 export function getProducts(limit = 1000) {
   return safe(async () => {
-    const data = await request(`${PRODUCTS_URL}?action=list&limit=${limit}`);
+    const data = await request(`${PRODUCTS_URL}?limit=${limit}`);
     return data.success ? data.products : [];
   }, []);
 }
 
 export function searchProducts(params = {}) {
   return safe(async () => {
-    const qs = new URLSearchParams({ action: "list", includeFacets: "1" });
+    const qs = new URLSearchParams({ includeFacets: "1" });
     Object.entries(params).forEach(([key, val]) => {
       if (val !== undefined && val !== null && val !== "" && val !== false) {
         qs.set(key, String(val));
@@ -72,52 +72,52 @@ export function resetProductsCache() {
 
 export function getProduct(id) {
   return safe(async () => {
-    const data = await request(`${PRODUCTS_URL}?action=get&id=${id}`);
+    const data = await request(`${PRODUCTS_URL}/${id}`);
     return data.success ? data.product : null;
   }, null);
 }
 
 export function getCategories() {
   return safe(async () => {
-    const data = await request(`${PRODUCTS_URL}?action=categories`);
+    const data = await request(`${PRODUCTS_URL}/categories`);
     return data.success ? data.categories : [];
   }, []);
 }
 
 export function addProduct(product) {
-  return safe(() => send(`${PRODUCTS_URL}?action=add`, product), { success: false, message: "Помилка мережі" });
+  return safe(() => send(PRODUCTS_URL, product), { success: false, message: "Помилка мережі" });
 }
 
 export function getMyProducts() {
   return safe(async () => {
-    const data = await request(`${PRODUCTS_URL}?action=myProducts`);
+    const data = await request(`${PRODUCTS_URL}/my`);
     return data.success ? data.products : [];
   }, []);
 }
 
 export function deleteMyProduct(id) {
-  return safe(() => send(`${PRODUCTS_URL}?action=deleteMyProduct`, { id }), { success: false, message: "Помилка мережі" });
+  return safe(() => send(`${PRODUCTS_URL}/${id}`, {}, "DELETE"), { success: false, message: "Помилка мережі" });
 }
 
 export function updateProductDiscount(id, discount) {
   resetProductsCache();
-  return safe(() => send(`${PRODUCTS_URL}?action=updateDiscount`, { id, discount }), { success: false, message: "Помилка мережі" });
+  return safe(() => send(`${PRODUCTS_URL}/${id}/discount`, { discount }, "PATCH"), { success: false, message: "Помилка мережі" });
 }
 
 export function getOrders() {
   return safe(async () => {
-    const data = await request(`${ORDERS_URL}?action=list`);
+    const data = await request(ORDERS_URL);
     return data.success ? data.orders : [];
   }, []);
 }
 
 export function createOrder(customer, items) {
-  return safe(() => send(`${ORDERS_URL}?action=create`, { customer, items }), NETWORK_ERROR);
+  return safe(() => send(ORDERS_URL, { customer, items }), NETWORK_ERROR);
 }
 
 export function getProductReviews(productId) {
   return safe(async () => {
-    const data = await request(`${REVIEWS_URL}?action=list&product_id=${productId}`);
+    const data = await request(`${REVIEWS_URL}?product_id=${productId}`);
     return data.success
       ? { reviews: data.reviews, myReview: data.myReview }
       : { reviews: [], myReview: null };
@@ -125,153 +125,156 @@ export function getProductReviews(productId) {
 }
 
 export function submitProductReview(productId, rating, comment) {
-  return safe(() => send(`${REVIEWS_URL}?action=add`, { productId, rating, comment }), NETWORK_ERROR);
+  return safe(() => send(REVIEWS_URL, { productId, rating, comment }), NETWORK_ERROR);
 }
 
 export function deleteProductReview({ productId, reviewId }) {
-  return safe(() => send(`${REVIEWS_URL}?action=delete`, { productId, reviewId }), NETWORK_ERROR);
+  return safe(() => send(REVIEWS_URL, { productId, reviewId }, "DELETE"), NETWORK_ERROR);
 }
 
 export function fetchMe() {
   return safe(async () => {
-    const data = await request(`${AUTH_URL}?action=me`);
+    const data = await request(`${AUTH_URL}/me`);
     return data.success && data.user ? data.user : null;
   }, null);
 }
 
 export function login(email, password) {
-  return safe(() => send(`${AUTH_URL}?action=login`, { email, password }), NETWORK_ERROR);
+  return safe(() => send(`${AUTH_URL}/login`, { email, password }), NETWORK_ERROR);
 }
 
 export function requestPasswordReset(email) {
-  return safe(() => send(`${AUTH_URL}?action=request-password-reset`, { email }), NETWORK_ERROR);
+  return safe(() => send(`${AUTH_URL}/request-password-reset`, { email }), NETWORK_ERROR);
 }
 
 export function verifyResetToken(token) {
-  return safe(() => request(`${AUTH_URL}?action=verify-reset-token&token=${encodeURIComponent(token)}`), { success: false, valid: false });
+  return safe(() => request(`${AUTH_URL}/verify-reset-token?token=${encodeURIComponent(token)}`), { success: false, valid: false });
 }
 
 export function resetPassword(token, newPassword) {
-  return safe(() => send(`${AUTH_URL}?action=reset-password`, { token, newPassword }), NETWORK_ERROR);
+  return safe(() => send(`${AUTH_URL}/reset-password`, { token, newPassword }), NETWORK_ERROR);
 }
 
 export function register(name, email, password) {
-  return safe(() => send(`${AUTH_URL}?action=register`, { name, email, password }), NETWORK_ERROR);
+  return safe(() => send(`${AUTH_URL}/register`, { name, email, password }), NETWORK_ERROR);
 }
 
 export function logout() {
-  return safe(() => request(`${AUTH_URL}?action=logout`), null);
+  return safe(() => send(`${AUTH_URL}/logout`, {}), null);
 }
 
 export function updateProfile(data) {
-  return safe(() => send(`${AUTH_URL}?action=update-profile`, data), NETWORK_ERROR);
+  return safe(() => send(`${AUTH_URL}/profile`, data, "PATCH"), NETWORK_ERROR);
 }
 
 export function updateSettings(settings) {
-  return safe(() => send(`${AUTH_URL}?action=update-settings`, { settings }), NETWORK_ERROR);
+  return safe(() => send(`${AUTH_URL}/settings`, { settings }, "PATCH"), NETWORK_ERROR);
 }
 
 export function changePassword(oldPassword, newPassword) {
-  return safe(() => send(`${AUTH_URL}?action=change-password`, { oldPassword, newPassword }), NETWORK_ERROR);
+  return safe(() => send(`${AUTH_URL}/change-password`, { oldPassword, newPassword }), NETWORK_ERROR);
 }
 
 export function sendTestEmail(language = "uk") {
-  return safe(() => send(`${AUTH_URL}?action=send-test-email`, { language }), NETWORK_ERROR);
+  return safe(() => send(`${AUTH_URL}/send-test-email`, { language }), NETWORK_ERROR);
 }
 
 export function fetchServerCart() {
   return safe(async () => {
-    const data = await request(`${CART_URL}?action=list`);
+    const data = await request(CART_URL);
     return data.success && Array.isArray(data.cart) ? data.cart : [];
   }, null);
 }
 
 export function syncCart(cart) {
-  return safe(() => send(`${CART_URL}?action=sync`, cart), null);
+  return safe(() => send(CART_URL, cart, "PUT"), null);
 }
 
 export function fetchServerFavorites() {
   return safe(async () => {
-    const data = await request(`${FAVORITES_URL}?action=list`);
+    const data = await request(FAVORITES_URL);
     return data.success && Array.isArray(data.favorites) ? data.favorites : [];
   }, null);
 }
 
 export function syncFavorites(favorites) {
-  return safe(() => send(`${FAVORITES_URL}?action=sync`, favorites), null);
+  return safe(() => send(FAVORITES_URL, favorites, "PUT"), null);
 }
 
 export function fetchServerViewed() {
   return safe(async () => {
-    const data = await request(`${VIEWED_URL}?action=list`);
+    const data = await request(VIEWED_URL);
     return data.success && Array.isArray(data.viewed) ? data.viewed : [];
   }, null);
 }
 
 export function recordServerViewed(productId) {
-  return safe(() => send(`${VIEWED_URL}?action=add`, { productId }), null);
+  return safe(() => send(VIEWED_URL, { productId }), null);
 }
 
 export function clearServerViewed() {
-  return safe(() => send(`${VIEWED_URL}?action=clear`, {}), null);
+  return safe(() => send(VIEWED_URL, {}, "DELETE"), null);
 }
 
 export function syncViewed(viewed) {
-  return safe(() => send(`${VIEWED_URL}?action=sync`, viewed), null);
+  return safe(() => send(VIEWED_URL, viewed, "PUT"), null);
 }
 
-function adminGet(action) {
-  return safe(() => request(`${ADMIN_URL}?action=${action}`), { success: false });
-}
-
-function adminPost(action, body) {
-  return safe(() => send(`${ADMIN_URL}?action=${action}`, body), NETWORK_ERROR);
+function adminRequest(path, method = "GET", body = undefined) {
+  if (method === "GET") {
+    return safe(() => request(`${ADMIN_URL}${path}`), { success: false });
+  }
+  return safe(() => send(`${ADMIN_URL}${path}`, body, method), NETWORK_ERROR);
 }
 
 export async function adminGetOrders() {
-  const data = await adminGet("ordersList");
+  const data = await adminRequest("/orders");
   return data.success ? data.orders : [];
 }
 
 export function adminUpdateOrderStatus(id, status) {
-  return adminPost("updateOrderStatus", { id, status });
+  return adminRequest(`/orders/${id}/status`, "PATCH", { status });
 }
 
 export function adminSaveProduct(product) {
-  return adminPost("productSave", product);
+  return product.id
+    ? adminRequest(`/products/${product.id}`, "PUT", product)
+    : adminRequest("/products", "POST", product);
 }
 
 export function adminDeleteProduct(id) {
-  return adminPost("productDelete", { id });
+  return adminRequest(`/products/${id}`, "DELETE", {});
 }
 
 export async function adminGetStats() {
-  const data = await adminGet("statistics");
+  const data = await adminRequest("/statistics");
   return data.success ? data.stats : null;
 }
 
 export async function adminGetUsers() {
-  const data = await adminGet("usersList");
+  const data = await adminRequest("/users");
   return data.success ? data.users : [];
 }
 
 export function adminUpdateUserRole(id, role) {
-  return adminPost("updateUserRole", { id, role });
+  return adminRequest(`/users/${id}/role`, "PATCH", { role });
 }
 
 export function adminDeleteUser(id) {
-  return adminPost("userDelete", { id });
+  return adminRequest(`/users/${id}`, "DELETE", {});
 }
 
 export async function adminGetCategoriesTree() {
-  const data = await adminGet("categoriesTree");
+  const data = await adminRequest("/categories");
   return data.success ? data.categories : [];
 }
 
 export function adminSaveCategory(category) {
-  return adminPost("categorySave", category);
+  return category.id
+    ? adminRequest(`/categories/${category.id}`, "PUT", category)
+    : adminRequest("/categories", "POST", category);
 }
 
 export function adminDeleteCategory(id) {
-  return adminPost("categoryDelete", { id });
+  return adminRequest(`/categories/${id}`, "DELETE", {});
 }

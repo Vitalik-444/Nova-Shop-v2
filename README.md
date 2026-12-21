@@ -28,7 +28,6 @@ NovaShop provides a complete shopping flow — catalog browsing, favorites, cart
 - [API Overview](#api-overview)
 - [Frontend Development](#frontend-development)
 - [Testing](#testing)
-- [Migrating from the Legacy MySQL Version](#migrating-from-the-legacy-mysql-version)
 - [Security Notes](#security-notes)
 - [License](#license)
 
@@ -67,7 +66,7 @@ NovaShop provides a complete shopping flow — catalog browsing, favorites, cart
 ## Tech Stack
 
 <p align="left">
-  <img src="https://skillicons.dev/icons?i=react,vite,js,nodejs,express,postgres,docker,mysql&perline=8" alt="React, Vite, JavaScript, Node.js, Express, PostgreSQL, Docker, MySQL" />
+  <img src="https://skillicons.dev/icons?i=react,vite,js,nodejs,express,postgres,docker&perline=7" alt="React, Vite, JavaScript, Node.js, Express, PostgreSQL, Docker" />
 </p>
 
 | Layer      | Technology                                                   |
@@ -117,7 +116,6 @@ NovaShop provides a complete shopping flow — catalog browsing, favorites, cart
 
 - **Node.js** 18 or newer
 - **PostgreSQL** 14+ — or **Docker** (recommended)
-- A running **MySQL** instance with the legacy `novashop` database — only if you want to import existing data
 
 ### Installation
 
@@ -160,10 +158,6 @@ All settings are read from `.env`.
 | `SESSION_SECRET`        | Secret used to sign session cookies — **change it in production**   | `change-me`                                                 |
 | `DATABASE_URL`          | Runtime connection, uses the restricted `app_user` role             | `postgres://app_user:app_pass@localhost:5432/myproject`     |
 | `DATABASE_MIGRATOR_URL` | Privileged connection used by migrations and the importer           | `postgres://postgres:postgres@localhost:5432/myproject`     |
-| `MYSQL_HOST`            | Legacy MySQL host (import only)                                     | `localhost`                                                 |
-| `MYSQL_USER`            | Legacy MySQL user                                                   | `root`                                                      |
-| `MYSQL_PASS`            | Legacy MySQL password                                               | `root`                                                      |
-| `MYSQL_DB`              | Legacy MySQL database name                                          | `novashop`                                                  |
 | `SMTP_HOST`             | SMTP server (optional)                                              | `smtp.gmail.com`                                            |
 | `SMTP_PORT`             | SMTP port (`465` enables TLS)                                       | `587`                                                       |
 | `SMTP_USER` / `SMTP_PASS` | SMTP credentials — e-mail is skipped if empty                     | —                                                           |
@@ -250,22 +244,24 @@ The application connects as **`app_user`**, which has granular per-table privile
 
 ## API Overview
 
-The API is served under `/api/<resource>.php?action=<action>`. The `.php` URLs are intentionally preserved so the frontend contract remained unchanged during the migration from the original PHP backend.
+The backend exposes a RESTful JSON API under `/api/<resource>`:
 
-| Resource            | Actions                                                                          |
-| ------------------- | -------------------------------------------------------------------------------- |
-| `/api/auth.php`      | `register`, `login`, `me`, `logout`                                              |
-| `/api/products.php`  | `list`, `get`, `categories`, `add`, `myProducts`, `deleteMyProduct`              |
-| `/api/cart.php`      | `list`, `sync`                                                                   |
-| `/api/favorites.php` | `list`, `sync`                                                                   |
-| `/api/orders.php`    | `create`, `list`                                                                 |
-| `/api/reviews.php`   | `list`, `add`, `delete`                                                          |
-| `/api/admin.php`     | `ordersList`, `updateOrderStatus`, `productSave`, `productDelete`, `usersList`, `updateUserRole` |
+| Resource         | Endpoints                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| `/api/auth`      | `POST /register`, `POST /login`, `GET /me`, `POST /logout`, `PATCH /profile`, `PATCH /settings` |
+| `/api/products`  | `GET /`, `GET /:id`, `GET /categories`, `GET /my`, `POST /`, `DELETE /:id`, `PATCH /:id/discount` |
+| `/api/cart`      | `GET /`, `PUT /`                                                                            |
+| `/api/favorites` | `GET /`, `PUT /`                                                                            |
+| `/api/viewed`    | `GET /`, `POST /`, `PUT /`, `DELETE /`                                                      |
+| `/api/orders`    | `GET /`, `POST /`                                                                           |
+| `/api/reviews`   | `GET /?product_id=...`, `POST /`, `DELETE /`                                                |
+| `/api/admin`     | `GET /orders`, `PATCH /orders/:id/status`, `POST /products`, `PUT /products/:id`, `DELETE /products/:id`, `GET /statistics`, `GET /users`, `PATCH /users/:id/role`, `DELETE /users/:id`, `GET /categories`, `POST /categories`, `PUT /categories/:id`, `DELETE /categories/:id` |
+| `/api/assistant` | `POST /`                                                                                    |
 
 **Example**
 
 ```bash
-curl "http://localhost:3000/api/products.php?action=list"
+curl "http://localhost:3000/api/products"
 ```
 
 ---
@@ -305,33 +301,6 @@ npm run db:smoke                           # in another
 # Custom target and admin checks
 BASE_URL=http://localhost:3000 ADMIN_EMAIL=admin@example.com ADMIN_PASS=secret npm run db:smoke
 ```
-
----
-
-## Migrating from the Legacy MySQL Version
-
-Earlier iterations of NovaShop ran on MySQL. All schema and data have since been migrated to PostgreSQL via `db/sql/001`–`031` and `scripts/seed.js`.
-
-**Schema mapping highlights**
-
-| MySQL                                   | PostgreSQL                                                   |
-| --------------------------------------- | ------------------------------------------------------------ |
-| `users.name`                            | `users.full_name`                                            |
-| `users.role` (`user` / `admin`)         | `buyer` / `admin` (users who listed products become `seller`) |
-| `products.category` (slug)              | `categories.name` + `products.category_id`                   |
-| `products.seller` (text)                | `products.seller_id → users`                                 |
-| `brand`, `sku`, `thumbnail`, `images`, … | `products.attributes` (`jsonb`)                              |
-| `orders.total`                          | Computed from `order_items`                                  |
-| `orders.status` (`new/processing/shipped/completed/cancelled`) | `pending/paid/shipped/delivered/cancelled` (translated by the API) |
-| `product_reviews.user_id`               | `product_reviews.buyer_id` (nullable if the author is deleted) |
-
-**Behavioral changes compared to the MySQL version**
-
-- Stock is now deducted at checkout.
-- Products present in orders can no longer be deleted.
-- Re-reviewing a product updates the buyer's existing review.
-- "My products" is resolved by `seller_id` rather than by name matching.
-- Static files are served only from `assets/`, `images/` and `index.html`.
 
 ---
 

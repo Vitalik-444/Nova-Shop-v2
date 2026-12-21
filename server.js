@@ -57,16 +57,15 @@ app.get('/apple-touch-icon.png', (req, res) => res.sendFile(path.join(__dirname,
 
 app.get('/', (req, res) => res.sendFile(path.join(frontendDir, 'index.html')));
 
-// API Routes (URL збережені, щоб фронтенд працював без змін)
+// API Routes
 app.use('/api/assistant', require('./server/routes/assistant'));
-app.use('/api/auth.php', require('./server/routes/auth'));
-app.use('/api/products.php', require('./server/routes/products'));
-app.use('/api/cart.php', require('./server/routes/cart'));
-app.use('/api/orders.php', require('./server/routes/orders'));
-app.use('/api/reviews.php', require('./server/routes/reviews'));
-app.use('/api/admin.php', require('./server/routes/admin'));
-app.use('/api/favorites.php', require('./server/routes/favorites'));
-app.use('/api/viewed.php', require('./server/routes/viewed'));
+app.use('/api/auth', require('./server/routes/auth'));
+app.use('/api/products', require('./server/routes/products'));
+app.use('/api/cart', require('./server/routes/cart'));
+app.use('/api/orders', require('./server/routes/orders'));
+app.use('/api/reviews', require('./server/routes/reviews'));
+app.use('/api/admin', require('./server/routes/admin'));
+app.use('/api/favorites', require('./server/routes/favorites'));
 app.use('/api/viewed', require('./server/routes/viewed'));
 
 // SPA fallback for all non-API routes (Express 5 compatible)

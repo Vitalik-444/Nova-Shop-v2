@@ -99,7 +99,7 @@ npm run db:smoke
 
 ### Статистичні звіти (Лабораторна робота №5)
 
-Аналітичні запити та рекурсивний CTE (дерево категорій) містяться у `db/queries/lab5.sql` і підключені в адмін-панелі (`GET /api/admin.php?action=statistics` та `GET /api/admin.php?action=categoriesTree`).
+Аналітичні запити та рекурсивний CTE (дерево категорій) містяться у `db/queries/lab5.sql` і підключені в адмін-панелі (`GET /api/admin/statistics` та `GET /api/admin/categories`).
 
 ### Серверна логіка та транзакції (Лабораторна робота №6)
 
@@ -139,4 +139,4 @@ ALTER TABLE products ADD COLUMN test_col text;
 RESET ROLE;
 ```
 
-Оформлення замовлення (`POST /api/orders.php?action=create`) виконується в одній транзакції з блокуванням `SELECT ... FOR UPDATE`, викликом `check_and_reserve_stock()`, створенням `orders` / `order_items`, списанням `stock` та очищенням `user_cart`.
+Оформлення замовлення (`POST /api/orders`) виконується в одній транзакції з блокуванням `SELECT ... FOR UPDATE`, викликом `check_and_reserve_stock()`, створенням `orders` / `order_items`, списанням `stock` та очищенням `user_cart`.

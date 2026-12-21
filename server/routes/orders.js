@@ -105,13 +105,11 @@ function buildOrderEmailHtml(orderId, customer, items, total, lang = 'uk') {
 
 class StockError extends Error {}
 
-router.all('/', async (req, res) => {
-    const action = req.query.action || '';
+router.post('/', async (req, res) => {
     const body = req.body || {};
 
     try {
-        if (action === 'create') {
-            if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Необходимо авторизоваться' });
+        if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Необходимо авторизоваться' });
 
             const rawItems = Array.isArray(body.items) ? body.items : [];
             const customer = body.customer || {};
@@ -214,49 +212,51 @@ router.all('/', async (req, res) => {
             }
 
             return res.json({ success: true, order_id: orderId, email_sent: emailSent, email_error: emailError });
-        }
+    } catch (error) {
+        console.error('Orders Error:', error);
+        return res.status(500).json({ success: false, message: 'Ошибка сервера: ' + error.message });
+    }
+});
 
-        if (action === 'list') {
-            if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Необходимо авторизоваться' });
+router.get('/', async (req, res) => {
+    try {
+        if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Необходимо авторизоваться' });
 
-            // сума замовлення береться з view order_totals
-            const { rows: orders } = await db.query(
-                `SELECT o.id, o.status, o.created_at,
-                        COALESCE(ot.total_amount, 0) AS total
-                 FROM orders o
-                 LEFT JOIN order_totals ot ON ot.order_id = o.id
-                 WHERE o.buyer_id = $1
-                 ORDER BY o.created_at DESC, o.id DESC`, [req.session.user_id]);
+        // сума замовлення береться з view order_totals
+        const { rows: orders } = await db.query(
+            `SELECT o.id, o.status, o.created_at,
+                    COALESCE(ot.total_amount, 0) AS total
+             FROM orders o
+             LEFT JOIN order_totals ot ON ot.order_id = o.id
+             WHERE o.buyer_id = $1
+             ORDER BY o.created_at DESC, o.id DESC`, [req.session.user_id]);
 
-            const itemsByOrder = {};
-            if (orders.length) {
-                const { rows: allItems } = await db.query(
-                    `SELECT oi.order_id, oi.product_id, p.title, oi.price_at_purchase AS price, oi.quantity
-                     FROM order_items oi JOIN products p ON p.id = oi.product_id
-                     WHERE oi.order_id = ANY($1::int[]) ORDER BY oi.product_id`, [orders.map(o => o.id)]);
-                for (const item of allItems) {
-                    (itemsByOrder[item.order_id] ||= []).push({
-                        product_id: Number(item.product_id),
-                        title: item.title,
-                        price: Number(item.price),
-                        quantity: Number(item.quantity)
-                    });
-                }
+        const itemsByOrder = {};
+        if (orders.length) {
+            const { rows: allItems } = await db.query(
+                `SELECT oi.order_id, oi.product_id, p.title, oi.price_at_purchase AS price, oi.quantity
+                 FROM order_items oi JOIN products p ON p.id = oi.product_id
+                 WHERE oi.order_id = ANY($1::int[]) ORDER BY oi.product_id`, [orders.map(o => o.id)]);
+            for (const item of allItems) {
+                (itemsByOrder[item.order_id] ||= []).push({
+                    product_id: Number(item.product_id),
+                    title: item.title,
+                    price: Number(item.price),
+                    quantity: Number(item.quantity)
+                });
             }
-
-            return res.json({
-                success: true,
-                orders: orders.map(o => ({
-                    id: o.id,
-                    total: Number(o.total),
-                    status: STATUS_FROM_DB[o.status] || o.status,
-                    created_at: o.created_at,
-                    items: itemsByOrder[o.id] || []
-                }))
-            });
         }
 
-        return res.status(404).json({ success: false, message: 'Неизвестное действие' });
+        return res.json({
+            success: true,
+            orders: orders.map(o => ({
+                id: o.id,
+                total: Number(o.total),
+                status: STATUS_FROM_DB[o.status] || o.status,
+                created_at: o.created_at,
+                items: itemsByOrder[o.id] || []
+            }))
+        });
     } catch (error) {
         console.error('Orders Error:', error);
         return res.status(500).json({ success: false, message: 'Ошибка сервера: ' + error.message });

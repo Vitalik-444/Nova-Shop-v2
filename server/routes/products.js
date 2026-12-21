@@ -33,12 +33,16 @@ const SORT_WHITELIST = {
     newest: 'p.id DESC',
 };
 
-router.all('/', async (req, res) => {
-    const action = req.query.action || '';
-    const body = req.body || {};
-
+const handle = fn => async (req, res) => {
     try {
-        if (action === 'list') {
+        await fn(req, res);
+    } catch (error) {
+        console.error('Products Error:', error);
+        return res.status(500).json({ success: false, message: 'Server error: ' + error.message });
+    }
+};
+
+router.get('/', handle(async (req, res) => {
             const q = (req.query.q || req.query.search || '').trim();
             const category = (req.query.category || '').trim();
             const brand = (req.query.brand || '').trim();
@@ -212,16 +216,9 @@ router.all('/', async (req, res) => {
                 totalPages,
                 ...(facets ? { facets } : {})
             });
-        }
+}));
 
-        if (action === 'get') {
-            const id = parseInt(req.query.id, 10) || 0;
-            const { rows } = await db.query(`${PRODUCT_SELECT} WHERE p.id = $1`, [id]);
-            if (!rows.length) return res.status(404).json({ success: false, message: 'Товар не найден' });
-            return res.json({ success: true, product: mapProductRow(rows[0]) });
-        }
-
-        if (action === 'categories') {
+router.get('/categories', handle(async (req, res) => {
             // у таблиці categories name зберігає slug (напр. "mens-shirts"); показуємо лише ті, де є товари
             const { rows } = await db.query(
                 `SELECT DISTINCT c.name FROM categories c JOIN products p ON p.category_id = c.id ORDER BY c.name ASC`);
@@ -232,9 +229,26 @@ router.all('/', async (req, res) => {
                 return { slug, name: nameEn, nameEn, nameUk };
             });
             return res.json({ success: true, categories });
-        }
+}));
 
-        if (action === 'add') {
+router.get('/my', handle(async (req, res) => {
+            if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Необхідно авторизуватися' });
+            const { rows: users } = await db.query('SELECT full_name FROM users WHERE id = $1 LIMIT 1', [req.session.user_id]);
+            if (!users.length) return res.status(401).json({ success: false, message: 'Користувача не знайдено' });
+
+            const { rows } = await db.query(`${PRODUCT_SELECT} WHERE p.seller_id = $1 ORDER BY p.id DESC`, [req.session.user_id]);
+            return res.json({ success: true, seller: users[0].full_name, products: rows.map(mapProductRow) });
+}));
+
+router.get('/:id', handle(async (req, res) => {
+            const id = parseInt(req.params.id, 10) || 0;
+            const { rows } = await db.query(`${PRODUCT_SELECT} WHERE p.id = $1`, [id]);
+            if (!rows.length) return res.status(404).json({ success: false, message: 'Товар не найден' });
+            return res.json({ success: true, product: mapProductRow(rows[0]) });
+}));
+
+router.post('/', handle(async (req, res) => {
+            const body = req.body || {};
             if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Необхідно авторизуватися для додавання товару' });
 
             const { rows: users } = await db.query('SELECT id, full_name, role FROM users WHERE id = $1 LIMIT 1', [req.session.user_id]);
@@ -274,24 +288,15 @@ router.all('/', async (req, res) => {
             });
 
             return res.json({ success: true, id, seller: user.full_name, message: 'Товар успішно додано до каталогу' });
-        }
+}));
 
-        if (action === 'myProducts') {
-            if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Необхідно авторизуватися' });
-            const { rows: users } = await db.query('SELECT full_name FROM users WHERE id = $1 LIMIT 1', [req.session.user_id]);
-            if (!users.length) return res.status(401).json({ success: false, message: 'Користувача не знайдено' });
-
-            const { rows } = await db.query(`${PRODUCT_SELECT} WHERE p.seller_id = $1 ORDER BY p.id DESC`, [req.session.user_id]);
-            return res.json({ success: true, seller: users[0].full_name, products: rows.map(mapProductRow) });
-        }
-
-        if (action === 'deleteMyProduct') {
+router.delete('/:id', handle(async (req, res) => {
             if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Необхідно авторизуватися' });
             const { rows: users } = await db.query('SELECT id, role FROM users WHERE id = $1 LIMIT 1', [req.session.user_id]);
             const user = users[0];
             if (!user) return res.status(401).json({ success: false, message: 'Користувача не знайдено' });
 
-            const id = parseInt(body.id, 10) || 0;
+            const id = parseInt(req.params.id, 10) || 0;
             if (!id) return res.status(422).json({ success: false, message: 'Некоректний ID товару' });
 
             let result;
@@ -309,15 +314,16 @@ router.all('/', async (req, res) => {
 
             if (result.rowCount === 0) return res.status(403).json({ success: false, message: 'Товар не знайдено або у вас немає прав на його видалення' });
             return res.json({ success: true, message: 'Товар успішно видалено' });
-        }
+}));
 
-        if (action === 'updateDiscount') {
+router.patch('/:id/discount', handle(async (req, res) => {
+            const body = req.body || {};
             if (!req.session.user_id) return res.status(401).json({ success: false, message: 'Необхідно авторизуватися' });
             const { rows: users } = await db.query('SELECT id, role, full_name FROM users WHERE id = $1 LIMIT 1', [req.session.user_id]);
             const user = users[0];
             if (!user) return res.status(401).json({ success: false, message: 'Користувача не знайдено' });
 
-            const productId = parseInt(body.productId || body.id, 10) || 0;
+            const productId = parseInt(req.params.id || body.productId || body.id, 10) || 0;
             const discountRaw = body.discount !== undefined ? body.discount : body.discountPercentage;
             const discount = parseFloat(discountRaw);
 
@@ -349,13 +355,6 @@ router.all('/', async (req, res) => {
                 }
                 throw e;
             }
-        }
-
-        return res.status(404).json({ success: false, message: 'Unknown action' });
-    } catch (error) {
-        console.error('Products Error:', error);
-        return res.status(500).json({ success: false, message: 'Server error: ' + error.message });
-    }
-});
+}));
 
 module.exports = router;
