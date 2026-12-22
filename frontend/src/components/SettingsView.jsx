@@ -225,7 +225,7 @@ export default function SettingsView() {
   return (
     <div className="settings-page">
       <div className="section-heading">
-        <p className="eyebrow">{t("settingsEyebrow")}</p>
+        <p className="eyebrow">// {t("settingsEyebrow")}</p>
         <h2>{t("settingsTitle")}</h2>
         <p className="section-subtitle">{t("settingsSub")}</p>
       </div>
