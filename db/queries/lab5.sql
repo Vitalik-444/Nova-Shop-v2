@@ -8,7 +8,7 @@
 SELECT u.full_name AS seller_name,
        count(*) AS order_lines,
        sum(oi.quantity) AS units_sold,
-       round(sum(oi.quantity * p.price)::numeric, 2) AS revenue
+       round(sum(oi.quantity * oi.price_at_purchase)::numeric, 2) AS revenue
 FROM users u
          JOIN products p ON p.seller_id = u.id
          JOIN order_items oi ON oi.product_id = p.id

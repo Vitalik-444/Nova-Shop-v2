@@ -3,7 +3,7 @@
 
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM categories WHERE id = 1) OR NOT EXISTS (SELECT 1 FROM users WHERE id = 2) THEN
+    IF NOT EXISTS (SELECT 1 FROM categories WHERE id = 24) OR NOT EXISTS (SELECT 1 FROM users WHERE id = 2) THEN
         RAISE NOTICE 'Пропущено 022: базові дані ще не завантажені (будуть додані через db:seed)';
         RETURN;
     END IF;
