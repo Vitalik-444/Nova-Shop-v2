@@ -13,8 +13,8 @@ const frontendDir = fs.existsSync(path.join(builtFrontendDir, 'index.html')) ? b
 
 if (isProd) {
     app.set('trust proxy', 1);
-    if (!process.env.SESSION_SECRET) {
-        console.warn('[SECURITY] SESSION_SECRET is not set in production! Set it in environment variables.');
+    if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'change-me') {
+        throw new Error('[SECURITY] SESSION_SECRET must be set to a strong value in production.');
     }
 }
 

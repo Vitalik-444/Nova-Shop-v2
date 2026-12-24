@@ -65,7 +65,11 @@ async function restoreCatalog(client) {
 
 (async () => {
     if (!fs.existsSync(FILE)) throw new Error(`Нет файла ${path.relative(process.cwd(), FILE)}. Создайте его: npm run db:export-seed`);
-    const connectionString = process.env.DATABASE_MIGRATOR_URL || process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5433/myproject';
+    const isProd = process.env.NODE_ENV === 'production';
+    const connectionString = process.env.DATABASE_MIGRATOR_URL || process.env.DATABASE_URL || (isProd ? '' : 'postgres://postgres:postgres@localhost:5433/myproject');
+    if (!connectionString) {
+        throw new Error('DATABASE_MIGRATOR_URL or DATABASE_URL must be set in production');
+    }
     const ssl = (connectionString && !connectionString.includes('localhost') && !connectionString.includes('127.0.0.1'))
         ? { rejectUnauthorized: false }
         : false;

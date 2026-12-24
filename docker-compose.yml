@@ -12,8 +12,8 @@ services:
       - "-c"
       - "log_min_duration_statement=200"
     environment:
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: myproject
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-myproject}
     ports:
       - "5433:5432"
     volumes:
@@ -21,7 +21,7 @@ services:
       - ./db/docker/init:/docker-entrypoint-initdb.d:ro   # роль app_user (виконується при створенні тома)
       - ./db/data:/data:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d myproject"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d $${POSTGRES_DB:-myproject}"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -29,8 +29,8 @@ services:
   pgadmin:
     image: dpage/pgadmin4
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@local.dev
-      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@local.dev}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
     ports:
       - "5051:80"
 volumes:

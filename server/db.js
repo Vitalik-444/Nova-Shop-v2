@@ -2,7 +2,11 @@ const { Pool } = require('pg');
 require('dotenv').config();
 
 // Застосунок підключається до бази даних (підтримує локальний Docker та хмарні Postgres: Render, Neon тощо)
-const connectionString = process.env.DATABASE_URL || 'postgres://app_user:app_pass@localhost:5433/myproject';
+const isProd = process.env.NODE_ENV === 'production';
+const connectionString = process.env.DATABASE_URL || (isProd ? '' : 'postgres://app_user:app_pass@localhost:5433/myproject');
+if (!connectionString) {
+    throw new Error('DATABASE_URL must be set in production');
+}
 const ssl = (connectionString && !connectionString.includes('localhost') && !connectionString.includes('127.0.0.1'))
     ? { rejectUnauthorized: false }
     : false;

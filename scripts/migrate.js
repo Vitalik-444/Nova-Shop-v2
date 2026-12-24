@@ -9,11 +9,16 @@ require('dotenv').config();
 const SQL_DIR = path.join(__dirname, '..', 'db', 'sql');
 const INIT_ROLE_SQL = path.join(__dirname, '..', 'db', 'docker', 'init', '01_app_user.sql');
 const FILE_RE = /^(\d{3})_([a-z0-9_]+)\.sql$/;
-// 002_seed.sql і 005_bulk.sql — навчальні тестові дані (лаби 1–7). У робочому проєкті
-// дані беруться з db/seed/data.sql (npm run db:seed), тому ці два файли за замовчуванням пропускаються.
-const DEMO_DATA = new Set([2, 5]);
+// 002_seed.sql, 005_bulk.sql, 017_admin_statistics_and_users.sql, 032_new_users_and_products.sql
+// і 033_orders_for_statistics.sql — навчальні/демо-дані (тестові користувачі, товари та замовлення).
+// На робочому проєкті за замовчуванням пропускаються, щоб не спотворювати статистику.
+const DEMO_DATA = new Set([2, 5, 17, 32, 33]);
 
-const url = process.env.DATABASE_MIGRATOR_URL || process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5433/myproject';
+const isProd = process.env.NODE_ENV === 'production';
+const url = process.env.DATABASE_MIGRATOR_URL || process.env.DATABASE_URL || (isProd ? '' : 'postgres://postgres:postgres@localhost:5433/myproject');
+if (!url) {
+    throw new Error('DATABASE_MIGRATOR_URL or DATABASE_URL must be set in production');
+}
 const withDemo = process.argv.includes('--with-demo-data');
 const isCloudDb = url && !url.includes('localhost') && !url.includes('127.0.0.1');
 const ssl = isCloudDb ? { rejectUnauthorized: false } : false;
