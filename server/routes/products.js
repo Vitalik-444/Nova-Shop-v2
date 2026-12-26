@@ -258,7 +258,8 @@ router.post('/', handle(async (req, res) => {
             const title = (body.title || '').trim();
             const category = (body.category || '').trim();
             const price = parseFloat(body.price) || 0;
-            const stock = Math.max(0, parseInt(body.stock, 10) || 1);
+            const parsedStock = parseInt(body.stock, 10);
+            const stock = Number.isNaN(parsedStock) ? 1 : Math.max(0, parsedStock);
             const description = (body.description || '').trim();
 
             if (!title || !category || price <= 0) return res.status(422).json({ success: false, message: 'Вкажіть назву, категорію та дійсну ціну' });

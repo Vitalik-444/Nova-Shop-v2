@@ -15,7 +15,12 @@ const TABLES = [
 ];
 
 (async () => {
-    const client = new Client({ connectionString: process.env.DATABASE_MIGRATOR_URL || 'postgres://postgres:postgres@localhost:5433/myproject' });
+    const isProd = process.env.NODE_ENV === 'production';
+    const connectionString = process.env.DATABASE_MIGRATOR_URL || process.env.DATABASE_URL || (isProd ? '' : 'postgres://postgres:postgres@localhost:5433/myproject');
+    if (!connectionString) {
+        throw new Error('DATABASE_MIGRATOR_URL or DATABASE_URL must be set in production');
+    }
+    const client = new Client({ connectionString });
     await client.connect();
     try {
         let sql = '-- Данные NovaShop. Создан командой npm run db:export-seed, загружается командой npm run db:seed.\n';

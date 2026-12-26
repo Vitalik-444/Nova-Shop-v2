@@ -1,7 +1,7 @@
 const express = require('express');
 const { withTransaction } = require('../db');
 const {
-    db, STATUS_TO_DB, STATUS_FROM_DB, roleToApi, ensureCategory, ensureSeller, attributesFromBody, FK_VIOLATION
+    db, STATUS_TO_DB, STATUS_FROM_DB, roleToApi, ensureCategory, ensureSeller, attributesFromBody, escapeHtml, FK_VIOLATION
 } = require('../lib/mapping');
 const { sendMail } = require('../mailer');
 const router = express.Router();
@@ -86,14 +86,16 @@ router.patch('/orders/:id/status', handle(async (req, res) => {
                             en: { pending: 'New', paid: 'Processing', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' }
                         };
                         const statusName = (statusTitles[lang] && statusTitles[lang][status]) || status;
+                        const safeName = escapeHtml(name);
+                        const safeStatusName = escapeHtml(statusName);
                         const subject = lang === 'en'
                             ? `NovaShop: Order #${orderId} status changed to "${statusName}"`
                             : `NovaShop: Статус замовлення №${orderId} змінено на «${statusName}»`;
                         const html = `
                             <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e0e0e0;border-radius:12px;background:#ffffff;">
                                 <h2 style="color:#00A046;margin-top:0;">NovaShop</h2>
-                                <p style="font-size:15px;color:#333;">${lang === 'en' ? 'Hello' : 'Вітаємо'}, <b>${name}</b>!</p>
-                                <p style="font-size:15px;color:#333;">${lang === 'en' ? `The status of your order <strong>#${orderId}</strong> has been updated:` : `Статус вашого замовлення <strong>№${orderId}</strong> було змінено:`} <strong style="color:#00A046;font-size:16px;">${statusName}</strong>.</p>
+                                <p style="font-size:15px;color:#333;">${lang === 'en' ? 'Hello' : 'Вітаємо'}, <b>${safeName}</b>!</p>
+                                <p style="font-size:15px;color:#333;">${lang === 'en' ? `The status of your order <strong>#${orderId}</strong> has been updated:` : `Статус вашого замовлення <strong>№${orderId}</strong> було змінено:`} <strong style="color:#00A046;font-size:16px;">${safeStatusName}</strong>.</p>
                                 <hr style="border:none;border-top:1px solid #eee;margin:20px 0;" />
                                 <p style="font-size:12px;color:#888;">NovaShop Online Store</p>
                             </div>
@@ -348,7 +350,7 @@ router.get('/statistics', handle(async (req, res) => {
             // 6. Останні замовлення для швидкого перегляду
             const { rows: recentRows } = await db.query(`
                 SELECT o.id, o.status, o.created_at,
-                       COALESCE(u.full_name, 'Гість') AS buyer_name,
+                       COALESCE(u.full_name, 'Видалений користувач') AS buyer_name,
                        COALESCE(SUM(oi.quantity * oi.price_at_purchase), 0) AS total
                 FROM orders o
                 LEFT JOIN users u ON u.id = o.buyer_id

@@ -89,7 +89,7 @@ NovaShop provides a complete shopping flow — catalog browsing, favorites, cart
 │   ├── lib/mapping.js        # Mapping between frontend contract and DB schema
 │   └── routes/               # auth, products, cart, favorites, orders, reviews, admin
 ├── db/
-│   ├── sql/                  # Forward-only migrations 001–031
+│   ├── sql/                  # Forward-only migrations 001–035
 │   ├── backup/               # Backup & restore guide (pg_dump / pg_restore)
 │   ├── docker/init/          # Creates the restricted app_user role on first start
 │   ├── queries/              # Lab queries (lab4, lab5, lab7)
@@ -129,7 +129,7 @@ npm install
 # 3. Start PostgreSQL (and pgAdmin) in Docker
 docker compose up -d
 
-# 4. Apply the database schema (migrations 001–031)
+# 4. Apply the database schema (migrations 001–035)
 npm run db:migrate
 
 # 5. (Optional) Seed demo data
@@ -156,8 +156,8 @@ All settings are read from `.env`.
 | `PORT`                  | HTTP port of the server                                             | `3000`                                                      |
 | `APP_URL`               | Public base URL for password-reset links (`RENDER_EXTERNAL_URL` is used on Render) | `http://localhost:3000` |
 | `SESSION_SECRET`        | Secret used to sign session cookies — **change it in production**   | `change-me`                                                 |
-| `DATABASE_URL`          | Runtime connection, uses the restricted `app_user` role             | `postgres://app_user:app_pass@localhost:5432/myproject`     |
-| `DATABASE_MIGRATOR_URL` | Privileged connection used by migrations and the importer           | `postgres://postgres:postgres@localhost:5432/myproject`     |
+| `DATABASE_URL`          | Runtime connection, uses the restricted `app_user` role             | `postgres://app_user:app_pass@localhost:5433/myproject`     |
+| `DATABASE_MIGRATOR_URL` | Privileged connection used by migrations and the importer           | `postgres://postgres:postgres@localhost:5433/myproject`     |
 | `SMTP_HOST`             | SMTP server (optional)                                              | `smtp.gmail.com`                                            |
 | `SMTP_PORT`             | SMTP port (`465` enables TLS)                                       | `587`                                                       |
 | `SMTP_USER` / `SMTP_PASS` | SMTP credentials — e-mail is skipped if empty                     | —                                                           |
@@ -175,7 +175,7 @@ All settings are read from `.env`.
 | `npm run docker:up`         | Start only the PostgreSQL container                                           |
 | `npm run docker:down`       | Stop the Docker containers                                                    |
 | `npm run db:migrate`        | Apply pending migrations (demo data skipped)                                  |
-| `npm run db:migrate:demo`   | Apply migrations including demo seed data (`002`, `005`)                      |
+| `npm run db:migrate:demo`   | Apply migrations including demo seed data (`002`, `005`, `017`, `032`, `033`) |
 | `npm run db:seed`           | Populate seed data from `db/seed/data.sql`                                    |
 | `npm run db:backup`         | Create `pg_dump -Fc` backup and log row counts before dump                    |
 | `npm run db:restore`        | Restore dump into a clean database and verify row counts                      |
@@ -223,7 +223,7 @@ Migrations live in `db/sql/` and follow a strict **forward-only** rule:
 | `014`     | User viewed products (`user_viewed_products` table)          |
 | `015`     | Product discounts validation, audit and RBAC function        |
 | `016`     | Refine discounts RBAC by seller role (no hardcoded store names) |
-| `017`     | Admin statistics views and user management                   |
+| `017`     | Admin statistics views and demo users/orders *(demo data, skipped by default)* |
 | `018`     | Assistant search FTS index and `assistant_logs` table        |
 | `019`–`020` | Product multilingual descriptions and sync                 |
 | `021`–`023` | Community users, brand sellers, and catalog expansion      |
@@ -235,6 +235,10 @@ Migrations live in `db/sql/` and follow a strict **forward-only** rule:
 | `029`     | Order status transition integrity trigger + stock return on cancel, `categories` CRUD grants |
 | `030`     | `delete_user_account()` `SECURITY DEFINER` function & revoke direct `DELETE ON users` |
 | `031`     | Drop unused FTS index `idx_products_title_desc_fts`          |
+| `032`     | Demo users, extra products and image fixes *(demo data, skipped by default)* |
+| `033`     | Demo orders for admin statistics *(demo data, skipped by default)* |
+| `034`     | Record `session_user` in `orders_audit.changed_by`           |
+| `035`     | Fix `order_totals` for deleted buyers, ensure stats views, anonymize `orders.customer_data` on user deletion |
 
 ### Least-privilege access
 

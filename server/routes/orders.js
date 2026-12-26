@@ -1,6 +1,6 @@
 const express = require('express');
 const { withTransaction } = require('../db');
-const { db, STATUS_FROM_DB } = require('../lib/mapping');
+const { db, STATUS_FROM_DB, escapeHtml } = require('../lib/mapping');
 const { sendMail } = require('../mailer');
 const { getProductTitle } = require('../lib/productTranslations');
 const router = express.Router();
@@ -17,7 +17,7 @@ function buildOrderEmailHtml(orderId, customer, items, total, lang = 'uk') {
     let rows = '';
     for (const item of items) {
         const rawTitle = getProductTitle(item.title, lang);
-        const title = (rawTitle || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const title = escapeHtml(rawTitle || '');
         const quantity = item.quantity || 1;
         const lineTotal = (item.price || 0) * quantity;
         rows += `<tr>
@@ -27,8 +27,14 @@ function buildOrderEmailHtml(orderId, customer, items, total, lang = 'uk') {
         </tr>`;
     }
 
-    const delivery = deliveryLabels[customer.delivery] || customer.delivery;
-    const payment = paymentLabels[customer.payment] || customer.payment;
+    const safeName = escapeHtml(customer.name);
+    const safeSurname = escapeHtml(customer.surname);
+    const safeAddress = escapeHtml(customer.address);
+    const safeCity = escapeHtml(customer.city);
+    const safePostcode = escapeHtml(customer.postcode);
+    const safePhone = escapeHtml(customer.phone);
+    const delivery = escapeHtml(deliveryLabels[customer.delivery] || customer.delivery);
+    const payment = escapeHtml(paymentLabels[customer.payment] || customer.payment);
 
     if (isEn) {
         return `
@@ -37,7 +43,7 @@ function buildOrderEmailHtml(orderId, customer, items, total, lang = 'uk') {
                 <h1 style="color:#00A046;margin:0 0 6px;font-size:24px;">NovaShop</h1>
                 <p style="margin:0;color:#6b7280;font-size:14px;">Order confirmation</p>
             </div>
-            <h2 style="color:#111827;font-size:20px;margin-top:0;">Thank you for your order, ${customer.name} ${customer.surname}!</h2>
+            <h2 style="color:#111827;font-size:20px;margin-top:0;">Thank you for your order, ${safeName} ${safeSurname}!</h2>
             <p style="font-size:15px;line-height:1.5;color:#374151;">Your order <strong>#${orderId}</strong> has been received and is being processed.</p>
             <table style="width:100%;border-collapse:collapse;margin:20px 0;">
                 <thead>
@@ -55,8 +61,8 @@ function buildOrderEmailHtml(orderId, customer, items, total, lang = 'uk') {
             <div style="background:#f9fafb;border-radius:8px;padding:16px;border:1px solid #f3f4f6;">
                 <h3 style="margin-top:0;margin-bottom:12px;font-size:16px;color:#111827;">Delivery details</h3>
                 <p style="margin:0;font-size:14px;line-height:1.6;color:#4b5563;">
-                    <strong>Address:</strong> ${customer.address}, ${customer.city}, ${customer.postcode}<br>
-                    <strong>Phone:</strong> ${customer.phone}<br>
+                    <strong>Address:</strong> ${safeAddress}, ${safeCity}, ${safePostcode}<br>
+                    <strong>Phone:</strong> ${safePhone}<br>
                     <strong>Delivery method:</strong> ${delivery}<br>
                     <strong>Payment method:</strong> ${payment}
                 </p>
@@ -73,7 +79,7 @@ function buildOrderEmailHtml(orderId, customer, items, total, lang = 'uk') {
             <h1 style="color:#00A046;margin:0 0 6px;font-size:24px;">NovaShop</h1>
             <p style="margin:0;color:#6b7280;font-size:14px;">Підтвердження замовлення</p>
         </div>
-        <h2 style="color:#111827;font-size:20px;margin-top:0;">Дякуємо за замовлення, ${customer.name} ${customer.surname}!</h2>
+        <h2 style="color:#111827;font-size:20px;margin-top:0;">Дякуємо за замовлення, ${safeName} ${safeSurname}!</h2>
         <p style="font-size:15px;line-height:1.5;color:#374151;">Ваше замовлення <strong>№${orderId}</strong> успішно прийнято та передано в обробку.</p>
         <table style="width:100%;border-collapse:collapse;margin:20px 0;">
             <thead>
@@ -91,8 +97,8 @@ function buildOrderEmailHtml(orderId, customer, items, total, lang = 'uk') {
         <div style="background:#f9fafb;border-radius:8px;padding:16px;border:1px solid #f3f4f6;">
             <h3 style="margin-top:0;margin-bottom:12px;font-size:16px;color:#111827;">Дані доставки</h3>
             <p style="margin:0;font-size:14px;line-height:1.6;color:#4b5563;">
-                <strong>Адреса:</strong> ${customer.address}, ${customer.city}, ${customer.postcode}<br>
-                <strong>Телефон:</strong> ${customer.phone}<br>
+                <strong>Адреса:</strong> ${safeAddress}, ${safeCity}, ${safePostcode}<br>
+                <strong>Телефон:</strong> ${safePhone}<br>
                 <strong>Спосіб доставки:</strong> ${delivery}<br>
                 <strong>Спосіб оплати:</strong> ${payment}
             </p>

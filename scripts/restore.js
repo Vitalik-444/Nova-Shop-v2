@@ -7,7 +7,11 @@ const { Client } = require('pg');
 require('dotenv').config();
 
 const DUMPS_DIR = path.join(__dirname, '..', 'db', 'backup', 'dumps');
-const baseUrl = process.env.DATABASE_MIGRATOR_URL || process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5433/myproject';
+const isProd = process.env.NODE_ENV === 'production';
+const baseUrl = process.env.DATABASE_MIGRATOR_URL || process.env.DATABASE_URL || (isProd ? '' : 'postgres://postgres:postgres@localhost:5433/myproject');
+if (!baseUrl) {
+    throw new Error('DATABASE_MIGRATOR_URL or DATABASE_URL must be set in production');
+}
 const isCloudDb = baseUrl && !baseUrl.includes('localhost') && !baseUrl.includes('127.0.0.1');
 const ssl = isCloudDb ? { rejectUnauthorized: false } : false;
 

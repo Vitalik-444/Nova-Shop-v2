@@ -101,7 +101,16 @@ function attributesFromBody(body) {
 const FK_VIOLATION = '23503';
 const UNIQUE_VIOLATION = '23505';
 
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 module.exports = {
     db, STATUS_TO_DB, STATUS_FROM_DB, roleToApi, PRODUCT_SELECT, mapProductRow,
-    ensureCategory, ensureSeller, attributesFromBody, FK_VIOLATION, UNIQUE_VIOLATION
+    ensureCategory, ensureSeller, attributesFromBody, escapeHtml, FK_VIOLATION, UNIQUE_VIOLATION
 };

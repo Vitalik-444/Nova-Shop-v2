@@ -2,7 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const { withTransaction } = require('../db');
-const { db, roleToApi, UNIQUE_VIOLATION } = require('../lib/mapping');
+const { db, roleToApi, escapeHtml, UNIQUE_VIOLATION } = require('../lib/mapping');
 const { sendMail } = require('../mailer');
 const router = express.Router();
 
@@ -181,7 +181,9 @@ router.post('/register', handle(async (req, res) => {
             const password = body.password || '';
 
             if (!name || !email || !password) return res.status(422).json({ success: false, message: 'Заполните все поля' });
-            if (password.length < 6) return res.status(422).json({ success: false, message: 'Минимум 6 символов' });
+            if (password.length < 6 || Buffer.byteLength(password, 'utf8') > 72) {
+                return res.status(422).json({ success: false, message: 'Минимум 6 символов (не более 72 байт)' });
+            }
 
             const existing = await db.query('SELECT id FROM users WHERE email = $1 LIMIT 1', [email]);
             if (existing.rows.length) return res.status(409).json({ success: false, message: 'Email уже зарегистрирован' });
@@ -204,22 +206,24 @@ router.post('/register', handle(async (req, res) => {
             // Відправляємо вітальний лист
             try {
                 const isEn = (user.settings && user.settings.language === 'en');
+                const safeName = escapeHtml(user.name);
+                const safeEmail = escapeHtml(user.email);
                 const subject = isEn ? 'Welcome to NovaShop!' : 'Ласкаво просимо до NovaShop!';
                 const html = isEn ? `
                     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e0e0e0;border-radius:12px;background:#ffffff;">
                         <h2 style="color:#00A046;margin-top:0;">Welcome to NovaShop!</h2>
-                        <p style="font-size:15px;color:#333;">Hello, <b>${user.name}</b>!</p>
+                        <p style="font-size:15px;color:#333;">Hello, <b>${safeName}</b>!</p>
                         <p style="font-size:14px;line-height:1.6;color:#555;">Your account has been successfully created. You can now browse our catalog, make orders, and manage your profile.</p>
-                        <p style="font-size:14px;color:#333;">Your login email: <b>${user.email}</b></p>
+                        <p style="font-size:14px;color:#333;">Your login email: <b>${safeEmail}</b></p>
                         <hr style="border:none;border-top:1px solid #eee;margin:20px 0;" />
                         <p style="font-size:12px;color:#888;">Thank you for choosing NovaShop!</p>
                     </div>
                 ` : `
                     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e0e0e0;border-radius:12px;background:#ffffff;">
                         <h2 style="color:#00A046;margin-top:0;">Ласкаво просимо до NovaShop!</h2>
-                        <p style="font-size:15px;color:#333;">Вітаємо, <b>${user.name}</b>!</p>
+                        <p style="font-size:15px;color:#333;">Вітаємо, <b>${safeName}</b>!</p>
                         <p style="font-size:14px;line-height:1.6;color:#555;">Ваш акаунт успішно зареєстровано. Тепер ви можете замовляти товари, додавати їх в обране та налаштовувати свій профіль.</p>
-                        <p style="font-size:14px;color:#333;">Ваш логін: <b>${user.email}</b></p>
+                        <p style="font-size:14px;color:#333;">Ваш логін: <b>${safeEmail}</b></p>
                         <hr style="border:none;border-top:1px solid #eee;margin:20px 0;" />
                         <p style="font-size:12px;color:#888;">Дякуємо, що ви з NovaShop!</p>
                     </div>
@@ -316,8 +320,8 @@ router.post('/change-password', handle(async (req, res) => {
             if (!oldPassword || !newPassword) {
                 return res.status(422).json({ success: false, message: 'Заповніть усі поля' });
             }
-            if (newPassword.length < 6) {
-                return res.status(422).json({ success: false, message: 'Новий пароль має бути не менше 6 символів' });
+            if (newPassword.length < 6 || Buffer.byteLength(newPassword, 'utf8') > 72) {
+                return res.status(422).json({ success: false, message: 'Новий пароль має бути від 6 символів і не більше 72 байтів' });
             }
 
             const { rows } = await db.query('SELECT password_hash FROM users WHERE id = $1 LIMIT 1', [req.session.user_id]);
@@ -345,11 +349,12 @@ router.post('/send-test-email', handle(async (req, res) => {
             const lang = (body.language || req.query.language || (u.settings && u.settings.language)) === 'en' ? 'en' : 'uk';
             const isEn = lang === 'en';
 
+            const safeFullName = escapeHtml(u.full_name);
             const subject = isEn ? 'NovaShop: Test Notification' : 'NovaShop: Тестове повідомлення';
             const html = isEn ? `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 12px; background: #ffffff;">
                     <h2 style="color: #00A046; margin-top: 0;">NovaShop: Test Notification</h2>
-                    <p style="font-size: 15px; color: #333;">Hello, <b>${u.full_name}</b>!</p>
+                    <p style="font-size: 15px; color: #333;">Hello, <b>${safeFullName}</b>!</p>
                     <p style="font-size: 14px; line-height: 1.6; color: #555;">This is a test notification from the NovaShop online store. If you can see this message, your email delivery (SMTP) and notification settings are configured and operating properly.</p>
                     <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
                     <p style="font-size: 12px; color: #888;">Sent from NovaShop user settings panel.</p>
@@ -357,7 +362,7 @@ router.post('/send-test-email', handle(async (req, res) => {
             ` : `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 12px; background: #ffffff;">
                     <h2 style="color: #00A046; margin-top: 0;">NovaShop: Тестове повідомлення</h2>
-                    <p style="font-size: 15px; color: #333;">Вітаємо, <b>${u.full_name}</b>!</p>
+                    <p style="font-size: 15px; color: #333;">Вітаємо, <b>${safeFullName}</b>!</p>
                     <p style="font-size: 14px; line-height: 1.6; color: #555;">Це перевірочний лист від інтернет-магазину NovaShop. Якщо ви бачите цей текст, налаштування пошти (SMTP) та відправка сповіщень працюють належним чином.</p>
                     <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
                     <p style="font-size: 12px; color: #888;">Відправлено з системи налаштувань NovaShop.</p>
