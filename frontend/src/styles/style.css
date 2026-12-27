@@ -1498,6 +1498,86 @@ button.action-btn {
 .admin-search-input:focus {
     border-color: var(--green);
 }
+.admin-card {
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+}
+.admin-category-form {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+.admin-category-form .btn {
+    height: 46px;
+    padding: 0 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+.btn-secondary {
+    background: var(--background);
+    color: var(--text);
+    border: 1px solid var(--border);
+}
+.btn-secondary:hover {
+    background: var(--surface);
+    border-color: var(--green);
+}
+.form-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gray);
+    margin-bottom: 8px;
+}
+.form-input {
+    width: 100%;
+    height: 46px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    box-sizing: border-box;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s, background-color .2s;
+}
+.form-input::placeholder {
+    color: var(--gray);
+    opacity: 0.75;
+}
+.form-input:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--green) 45%, var(--border));
+}
+.form-input:focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(0, 160, 70, 0.16);
+}
+.form-input:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+select.form-input {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 38px;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238892a0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 16px;
+}
+select.form-input option {
+    background: var(--surface);
+    color: var(--text);
+}
 .admin-badge-count {
     display: inline-flex;
     align-items: center;

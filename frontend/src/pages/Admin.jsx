@@ -729,7 +729,7 @@ function AdminUsers() {
                     <div className="admin-user-actions">
                       <select
                         className="form-input"
-                        style={{ width: "auto", padding: "4px 8px", fontSize: "13px" }}
+                        style={{ width: "auto", height: "34px", padding: "0 32px 0 10px", fontSize: "13px" }}
                         value={user.role}
                         disabled={isSelf}
                         title={isSelf ? t("cannotChangeSelf") : t("role")}
@@ -827,7 +827,7 @@ function AdminCategories() {
 
   return (
     <div style={{ display: "grid", gap: "16px" }}>
-      <form className="admin-card" onSubmit={onSave} style={{ padding: "16px", display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "flex-end" }}>
+      <form className="admin-card admin-category-form" onSubmit={onSave}>
         <div style={{ flex: "1 1 220px" }}>
           <label className="form-label">{isEn ? "Category slug / name" : "Назва / slug категорії"}</label>
           <input
