@@ -12,7 +12,7 @@ const FILE_RE = /^(\d{3})_([a-z0-9_]+)\.sql$/;
 // 002_seed.sql, 005_bulk.sql, 017_admin_statistics_and_users.sql, 032_new_users_and_products.sql
 // і 033_orders_for_statistics.sql — навчальні/демо-дані (тестові користувачі, товари та замовлення).
 // На робочому проєкті за замовчуванням пропускаються, щоб не спотворювати статистику.
-const DEMO_DATA = new Set([2, 5, 17, 32, 33]);
+const DEMO_DATA = new Set([2, 5, 17, 32, 33, 38]);
 
 const isProd = process.env.NODE_ENV === 'production';
 const url = process.env.DATABASE_MIGRATOR_URL || process.env.DATABASE_URL || (isProd ? '' : 'postgres://postgres:postgres@localhost:5433/myproject');
