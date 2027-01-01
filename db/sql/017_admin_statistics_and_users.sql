@@ -43,11 +43,15 @@ SELECT
     c.name AS category_slug,
     COALESCE(SUM(oi.quantity), 0)::int AS units_sold,
     COALESCE(SUM(oi.quantity * oi.price_at_purchase), 0)::numeric(12,2) AS revenue,
-    COUNT(DISTINCT o.id)::int AS orders_count
+    COUNT(DISTINCT oi.order_id)::int AS orders_count
 FROM categories c
 LEFT JOIN products p ON p.category_id = c.id
-LEFT JOIN order_items oi ON oi.product_id = p.id
-LEFT JOIN orders o ON o.id = oi.order_id AND o.status <> 'cancelled'
+LEFT JOIN (
+    SELECT oi.product_id, oi.order_id, oi.quantity, oi.price_at_purchase
+    FROM order_items oi
+    JOIN orders o ON o.id = oi.order_id
+    WHERE o.status <> 'cancelled'
+) oi ON oi.product_id = p.id
 GROUP BY c.id, c.name
 ORDER BY revenue DESC, units_sold DESC;
 

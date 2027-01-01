@@ -303,18 +303,15 @@ router.get('/statistics', handle(async (req, res) => {
                 revenue: Number(p.revenue)
             }));
 
-            // 4. Продажі за категоріями
+            // 4. Продажі за категоріями (з представлення admin_stats_category_sales)
             const { rows: catRows } = await db.query(`
-                SELECT 
-                    c.name AS category,
-                    COUNT(DISTINCT o.id)::int AS orders_count,
-                    SUM(oi.quantity)::int AS units_sold,
-                    SUM(oi.quantity * oi.price_at_purchase)::numeric(12,2) AS revenue
-                FROM order_items oi
-                JOIN orders o ON o.id = oi.order_id AND o.status <> 'cancelled'
-                JOIN products p ON p.id = oi.product_id
-                JOIN categories c ON c.id = p.category_id
-                GROUP BY c.name
+                SELECT
+                    category_slug AS category,
+                    orders_count,
+                    units_sold,
+                    revenue
+                FROM admin_stats_category_sales
+                WHERE orders_count > 0
                 ORDER BY revenue DESC
             `);
             const totalCatRevenue = catRows.reduce((acc, c) => acc + Number(c.revenue), 0) || 1;
@@ -347,16 +344,13 @@ router.get('/statistics', handle(async (req, res) => {
                 thumbnail: p.thumbnail
             }));
 
-            // 6. Останні замовлення для швидкого перегляду
+            // 6. Останні замовлення для швидкого перегляду (з представлення order_totals)
             const { rows: recentRows } = await db.query(`
-                SELECT o.id, o.status, o.created_at,
-                       COALESCE(u.full_name, 'Видалений користувач') AS buyer_name,
-                       COALESCE(SUM(oi.quantity * oi.price_at_purchase), 0) AS total
-                FROM orders o
-                LEFT JOIN users u ON u.id = o.buyer_id
-                LEFT JOIN order_items oi ON oi.order_id = o.id
-                GROUP BY o.id, o.status, o.created_at, u.full_name
-                ORDER BY o.created_at DESC, o.id DESC
+                SELECT order_id AS id, status, created_at,
+                       COALESCE(buyer, 'Видалений користувач') AS buyer_name,
+                       total_amount AS total
+                FROM order_totals
+                ORDER BY created_at DESC, order_id DESC
                 LIMIT 5
             `);
             const recentOrders = recentRows.map(o => ({
@@ -430,11 +424,10 @@ router.get('/statistics', handle(async (req, res) => {
 router.get('/users', handle(async (req, res) => {
             const { rows } = await db.query(`
                 SELECT u.id, u.full_name, u.email, u.role, u.phone, u.city, u.created_at,
-                       COUNT(DISTINCT o.id) AS orders_count,
-                       COALESCE(SUM(CASE WHEN o.status <> 'cancelled' THEN oi.quantity * oi.price_at_purchase ELSE 0 END), 0) AS total_spent
+                       COUNT(ot.order_id) AS orders_count,
+                       COALESCE(SUM(CASE WHEN ot.status <> 'cancelled' THEN ot.total_amount ELSE 0 END), 0) AS total_spent
                 FROM users u
-                LEFT JOIN orders o ON o.buyer_id = u.id
-                LEFT JOIN order_items oi ON oi.order_id = o.id
+                LEFT JOIN order_totals ot ON ot.buyer_id = u.id
                 GROUP BY u.id, u.full_name, u.email, u.role, u.phone, u.city, u.created_at
                 ORDER BY u.created_at DESC, u.id DESC
             `);
