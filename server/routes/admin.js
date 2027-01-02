@@ -595,4 +595,36 @@ router.delete('/categories/:id', handle(async (req, res) => {
             return res.json({ success: true });
 }));
 
+router.get('/feedback', handle(async (req, res) => {
+            const { rows } = await db.query(
+                `SELECT f.id, f.user_id, f.full_name, f.email, f.comment, f.created_at,
+                        u.full_name AS account_name
+                 FROM feedback f
+                 LEFT JOIN users u ON u.id = f.user_id
+                 ORDER BY f.created_at DESC, f.id DESC`
+            );
+
+            const feedback = rows.map(row => ({
+                id: Number(row.id),
+                userId: row.user_id === null ? null : Number(row.user_id),
+                accountName: row.account_name || null,
+                fullName: row.full_name,
+                email: row.email,
+                comment: row.comment,
+                createdAt: row.created_at
+            }));
+
+            return res.json({ success: true, feedback });
+}));
+
+router.delete('/feedback/:id', handle(async (req, res) => {
+            const id = parseInt(req.params.id, 10) || 0;
+            if (!id) return res.status(422).json({ success: false, message: 'Некорректный id' });
+
+            const { rowCount } = await db.query('DELETE FROM feedback WHERE id = $1', [id]);
+            if (!rowCount) return res.status(404).json({ success: false, message: 'Відгук не знайдено' });
+
+            return res.json({ success: true });
+}));
+
 module.exports = router;

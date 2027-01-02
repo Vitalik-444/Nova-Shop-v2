@@ -3,9 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import {
   adminDeleteCategory,
+  adminDeleteFeedback,
   adminDeleteProduct,
   adminDeleteUser,
   adminGetCategoriesTree,
+  adminGetFeedback,
   adminGetOrders,
   adminGetStats,
   adminGetUsers,
@@ -902,6 +904,105 @@ function AdminCategories() {
   );
 }
 
+function AdminFeedback() {
+  const { t, language, showToast } = useApp();
+  const [items, setItems] = useState(null);
+  const [search, setSearch] = useState("");
+
+  const load = useCallback(async () => {
+    setItems(await adminGetFeedback());
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const onDelete = async item => {
+    if (!window.confirm(`${t("deleteFeedbackConfirm")}\n\n${item.fullName} (${item.email})`)) return;
+    const result = await adminDeleteFeedback(item.id);
+    if (result && result.success) {
+      showToast(t("feedbackDeleted"));
+      load();
+    } else {
+      showToast((result && result.message) || t("feedbackError"), "error");
+    }
+  };
+
+  const filtered = (items || []).filter(item => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      (item.fullName || "").toLowerCase().includes(q) ||
+      (item.email || "").toLowerCase().includes(q) ||
+      (item.comment || "").toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div className="admin-panel">
+      <div className="admin-filter-bar">
+        <input
+          type="text"
+          className="admin-search-input"
+          placeholder={t("searchFeedback")}
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+        />
+        {items && (
+          <span className="admin-muted" style={{ fontSize: "13px" }}>
+            {filtered.length} / {items.length}
+          </span>
+        )}
+      </div>
+
+      <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>{t("feedbackFullName")}</th>
+              <th>{t("feedbackEmail")}</th>
+              <th>{t("feedbackComment")}</th>
+              <th>{t("date")}</th>
+              <th style={{ textAlign: "right" }}></th>
+            </tr>
+          </thead>
+          <tbody>
+            {items === null && (
+              <tr><td colSpan="6">{t("loading")}</td></tr>
+            )}
+            {items && filtered.length === 0 && (
+              <tr><td colSpan="6">{t("noFeedback")}</td></tr>
+            )}
+            {filtered.map(item => (
+              <tr key={item.id}>
+                <td>#{item.id}</td>
+                <td><strong>{item.fullName}</strong></td>
+                <td>
+                  <a href={`mailto:${item.email}`} style={{ color: "var(--green)" }}>
+                    {item.email}
+                  </a>
+                </td>
+                <td style={{ maxWidth: "420px", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                  {item.comment}
+                </td>
+                <td style={{ whiteSpace: "nowrap" }}>
+                  {formatOrderDate(item.createdAt, language)}
+                </td>
+                <td className="admin-row-actions">
+                  <button className="admin-icon-btn" title={t("delete")} onClick={() => onDelete(item)}>
+                    <i className="fa-solid fa-trash"></i>
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function Admin() {
   const { t, user, ready, showToast } = useApp();
   const navigate = useNavigate();
@@ -952,6 +1053,10 @@ export default function Admin() {
             <i className="fa-solid fa-sitemap" style={{ marginRight: "6px" }}></i>
             {t("categories") || "Категорії"}
           </button>
+          <button className={`admin-tab${tab === "feedback" ? " active" : ""}`} onClick={() => setTab("feedback")}>
+            <i className="fa-solid fa-comment-dots" style={{ marginRight: "6px" }}></i>
+            {t("adminFeedback")}
+          </button>
         </div>
 
         {tab === "stats" && <AdminStats />}
@@ -959,6 +1064,7 @@ export default function Admin() {
         {tab === "products" && <AdminProducts />}
         {tab === "users" && <AdminUsers />}
         {tab === "categories" && <AdminCategories />}
+        {tab === "feedback" && <AdminFeedback />}
       </div>
     </section>
   );

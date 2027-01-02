@@ -67,6 +67,7 @@ app.use('/api/reviews', require('./server/routes/reviews'));
 app.use('/api/admin', require('./server/routes/admin'));
 app.use('/api/favorites', require('./server/routes/favorites'));
 app.use('/api/viewed', require('./server/routes/viewed'));
+app.use('/api/feedback', require('./server/routes/feedback'));
 
 // SPA fallback for all non-API routes (Express 5 compatible)
 app.use((req, res, next) => {

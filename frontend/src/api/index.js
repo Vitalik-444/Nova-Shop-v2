@@ -6,6 +6,7 @@ const AUTH_URL = "/api/auth";
 const CART_URL = "/api/cart";
 const FAVORITES_URL = "/api/favorites";
 const VIEWED_URL = "/api/viewed";
+const FEEDBACK_URL = "/api/feedback";
 
 const NETWORK_ERROR = { success: false, message: "Ошибка сети" };
 
@@ -289,4 +290,17 @@ export function adminSaveCategory(category) {
 
 export function adminDeleteCategory(id) {
   return adminRequest(`/categories/${id}`, "DELETE", {});
+}
+
+export function submitFeedback(payload) {
+  return safe(() => send(FEEDBACK_URL, payload, "POST"), NETWORK_ERROR);
+}
+
+export async function adminGetFeedback() {
+  const data = await adminRequest("/feedback");
+  return data.success ? data.feedback : [];
+}
+
+export function adminDeleteFeedback(id) {
+  return adminRequest(`/feedback/${id}`, "DELETE", {});
 }

@@ -4,6 +4,7 @@ import { useApp } from "../context/AppContext";
 import { addProduct, deleteMyProduct, getCategories, getMyProducts, getOrders, updateProductDiscount } from "../api";
 import SettingsView from "../components/SettingsView";
 import ViewedProductsView from "../components/ViewedProductsView";
+import FeedbackView from "../components/FeedbackView";
 import ProductImage from "../components/ProductImage";
 
 const EMPTY_FORM = {
@@ -359,12 +360,25 @@ export default function Profile({ defaultTab = "overview" }) {
                   <span className="profile-tab-badge">{viewedProducts.length}</span>
                 )}
               </button>
+              <button
+                type="button"
+                className={`profile-tab-btn ${activeTab === "feedback" ? "active" : ""}`}
+                onClick={() => {
+                  setActiveTab("feedback");
+                  setSearchParams({ tab: "feedback" });
+                }}
+              >
+                <i className="fa-solid fa-comment-dots"></i>
+                <span>{t("feedbackTitle")}</span>
+              </button>
             </div>
 
             {activeTab === "settings" ? (
               <SettingsView />
             ) : activeTab === "viewed" ? (
               <ViewedProductsView />
+            ) : activeTab === "feedback" ? (
+              <FeedbackView />
             ) : (
               <>
                 <div className="profile-cards">
@@ -444,6 +458,22 @@ export default function Profile({ defaultTab = "overview" }) {
                       }}
                     >
                       {t("settingsAction")}
+                    </a>
+                  </div>
+
+                  <div className="profile-card">
+                    <i className="fa-solid fa-comment-dots"></i>
+                    <h3>{t("feedbackTitle")}</h3>
+                    <p>{t("feedbackDesc")}</p>
+                    <a
+                      href="#feedback"
+                      onClick={event => {
+                        event.preventDefault();
+                        setActiveTab("feedback");
+                        setSearchParams({ tab: "feedback" });
+                      }}
+                    >
+                      {t("feedbackAction")}
                     </a>
                   </div>
                 </div>
