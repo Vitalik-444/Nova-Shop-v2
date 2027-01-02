@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
+import { getProductDiscount, getProductFinalPrice } from "../utils/format";
 import Stars from "./Stars";
 import ProductImage from "./ProductImage";
 
@@ -9,9 +10,9 @@ export default function QuickView({ product, onClose }) {
   const { t, tProduct, tCategory, tDescription, formatPrice, addToCart, toggleFavorite, isFavorite } = useApp();
   const title = tProduct(product);
   const favorite = isFavorite(product.id);
-  const oldPrice = product.discountPercentage
-    ? product.price / (1 - product.discountPercentage / 100)
-    : null;
+  const discount = Math.round(getProductDiscount(product));
+  const finalPrice = getProductFinalPrice(product);
+  const oldPrice = discount > 0 ? Number(product.price) : null;
   const inStock = product.stock === undefined || product.stock > 0;
 
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function QuickView({ product, onClose }) {
             {product.reviewsCount ? <span className="nv-muted">({product.reviewsCount})</span> : null}
           </div>
           <div className="nv-price-row">
-            <span className="nv-price">{formatPrice(product.price)}</span>
+            <span className="nv-price">{formatPrice(finalPrice)}</span>
             {oldPrice && <span className="nv-old-price">{formatPrice(oldPrice)}</span>}
           </div>
           <p className="nv-modal-text">{tDescription(product)}</p>

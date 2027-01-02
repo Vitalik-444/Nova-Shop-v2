@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
+import { getProductDiscount, getProductFinalPrice } from "../utils/format";
 import Stars from "./Stars";
 import QuickView from "./QuickView";
 import ProductImage from "./ProductImage";
@@ -10,8 +11,9 @@ export default function ProductCard({ product, variant = "full", layout = "grid"
   const [quick, setQuick] = useState(false);
   const favorite = variant === "favorite" || isFavorite(product.id);
   const title = tProduct(product);
-  const discount = Math.round(Number(product.discountPercentage) || 0);
-  const oldPrice = discount ? product.price / (1 - discount / 100) : null;
+  const discount = Math.round(getProductDiscount(product));
+  const finalPrice = getProductFinalPrice(product);
+  const oldPrice = discount > 0 ? Number(product.price) : null;
   const inStock = product.stock === undefined || product.stock > 0;
   const link = `/product/${product.id}`;
 
@@ -49,7 +51,7 @@ export default function ProductCard({ product, variant = "full", layout = "grid"
         {layout === "list" && product.description && <p className="nv-card-desc">{tDescription(product)}</p>}
         <div className="nv-card-bottom">
           <div className="nv-price-col">
-            <span className="nv-price">{formatPrice(product.price)}</span>
+            <span className="nv-price">{formatPrice(finalPrice)}</span>
             {oldPrice && <span className="nv-old-price">{formatPrice(oldPrice)}</span>}
           </div>
           <button

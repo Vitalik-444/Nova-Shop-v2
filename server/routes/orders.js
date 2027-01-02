@@ -1,6 +1,6 @@
 const express = require('express');
 const { withTransaction } = require('../db');
-const { db, STATUS_FROM_DB, escapeHtml } = require('../lib/mapping');
+const { db, STATUS_FROM_DB, escapeHtml, getEffectivePrice } = require('../lib/mapping');
 const { sendMail } = require('../mailer');
 const { getProductTitle } = require('../lib/productTranslations');
 const router = express.Router();
@@ -160,7 +160,7 @@ router.post('/', async (req, res) => {
                     // Блокуємо рядки товарів (FOR UPDATE) у порядку id — без гонки за залишок і без дедлоків
                     const ids = [...qty.keys()].sort((a, b) => a - b);
                     const { rows: prods } = await client.query(
-                        'SELECT id, title, price, stock FROM products WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE', [ids]);
+                        'SELECT id, title, price, stock, attributes FROM products WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE', [ids]);
                     if (prods.length !== ids.length) throw new StockError('Один из товаров больше не доступен');
 
                     for (const p of prods) {
@@ -173,7 +173,7 @@ router.post('/', async (req, res) => {
                             }
                             throw stockErr;
                         }
-                        const price = Number(p.price);
+                        const price = getEffectivePrice(p.price, p.attributes && p.attributes.discount_percentage);
                         total += price * quantity;
                         items.push({ id: p.id, title: p.title, price, quantity });
                     }

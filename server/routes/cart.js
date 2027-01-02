@@ -8,21 +8,15 @@ router.get('/', async (req, res) => {
         if (!req.session.user_id) return res.json({ success: true, cart: [], summary: { totalAmount: 0, totalItems: 0 } });
 
         // user_cart зберігає лише (user_id, product_id, quantity); дані товару беремо з products (завжди актуальні)
-        const [{ rows }, { rows: sumRows }] = await Promise.all([
-            db.query(
-                `SELECT x.*, uc.quantity FROM user_cart uc
-                 JOIN (${PRODUCT_SELECT}) x ON x.id = uc.product_id
-                 WHERE uc.user_id = $1 ORDER BY uc.added_at DESC`, [req.session.user_id]),
-            db.query(
-                `SELECT COALESCE(SUM(line_total), 0)::numeric(12,2) AS total_amount,
-                        COALESCE(SUM(quantity), 0)::int AS total_items
-                 FROM cart_summary
-                 WHERE user_id = $1`, [req.session.user_id])
-        ]);
+        const { rows } = await db.query(
+            `SELECT x.*, uc.quantity FROM user_cart uc
+             JOIN (${PRODUCT_SELECT}) x ON x.id = uc.product_id
+             WHERE uc.user_id = $1 ORDER BY uc.added_at DESC`, [req.session.user_id]);
+
         const cart = rows.map(r => ({ ...mapProductRow(r), quantity: Number(r.quantity) }));
         const summary = {
-            totalAmount: Number(sumRows[0]?.total_amount || 0),
-            totalItems: Number(sumRows[0]?.total_items || 0),
+            totalAmount: Math.round(cart.reduce((sum, item) => sum + item.finalPrice * item.quantity, 0) * 100) / 100,
+            totalItems: cart.reduce((sum, item) => sum + item.quantity, 0),
         };
         return res.json({ success: true, cart, summary });
     } catch (error) {

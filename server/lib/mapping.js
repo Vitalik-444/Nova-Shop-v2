@@ -36,6 +36,8 @@ function mapProductRow(row) {
     const descriptionUk = a.description_uk || getProductDescription(row.description, 'uk') || getProductDescription(row.id, 'uk');
     const categoryEn = getCategoryTitle(row.category, 'en');
     const categoryUk = getCategoryTitle(row.category, 'uk');
+    const basePrice = Number(row.price);
+    const discountPercentage = Math.min(100, Math.max(0, Number(a.discount_percentage) || 0));
 
     return {
         id: Number(row.id),
@@ -48,8 +50,9 @@ function mapProductRow(row) {
         category: row.category,
         categoryEn,
         categoryUk,
-        price: Number(row.price),
-        discountPercentage: Number(a.discount_percentage) || 0,
+        price: basePrice,
+        finalPrice: getEffectivePrice(basePrice, discountPercentage),
+        discountPercentage,
         rating,
         reviewsCount: reviewCount,
         stock: Number(row.stock),
@@ -110,7 +113,14 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
+function getEffectivePrice(price, discountPercentage) {
+    const base = Number(price) || 0;
+    const discount = Math.min(100, Math.max(0, Number(discountPercentage) || 0));
+    if (discount <= 0) return base;
+    return Math.round(base * (1 - discount / 100) * 100) / 100;
+}
+
 module.exports = {
-    db, STATUS_TO_DB, STATUS_FROM_DB, roleToApi, PRODUCT_SELECT, mapProductRow,
+    db, STATUS_TO_DB, STATUS_FROM_DB, roleToApi, PRODUCT_SELECT, mapProductRow, getEffectivePrice,
     ensureCategory, ensureSeller, attributesFromBody, escapeHtml, FK_VIOLATION, UNIQUE_VIOLATION
 };

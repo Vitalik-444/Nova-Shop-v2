@@ -64,3 +64,15 @@ export function formatPhoneNumber(value) {
   return trimmed;
 }
 
+export function getProductDiscount(product) {
+  const raw = Number(product?.discountPercentage) || 0;
+  return Math.min(100, Math.max(0, raw));
+}
+
+export function getProductFinalPrice(product) {
+  const base = Number(product?.price) || 0;
+  const discount = getProductDiscount(product);
+  if (discount <= 0) return base;
+  return Math.round(base * (1 - discount / 100) * 100) / 100;
+}
+

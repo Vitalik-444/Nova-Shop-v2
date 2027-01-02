@@ -21,13 +21,15 @@ const SELLER_GROUP_MAP = {
     'Сергій Ткачук': 'Carpathian Bee & Herb',
 };
 
+const effectivePriceExpr = `ROUND(p.price * (1 - LEAST(GREATEST(COALESCE((p.attributes->>'discount_percentage')::numeric, 0), 0), 100) / 100.0), 2)`;
+
 const SORT_WHITELIST = {
     default: 'p.id ASC',
     popular: 'COALESCE(rs.cnt, 0) DESC, p.id ASC',
-    priceAsc: 'p.price ASC, p.id ASC',
-    price_asc: 'p.price ASC, p.id ASC',
-    priceDesc: 'p.price DESC, p.id ASC',
-    price_desc: 'p.price DESC, p.id ASC',
+    priceAsc: `${effectivePriceExpr} ASC, p.id ASC`,
+    price_asc: `${effectivePriceExpr} ASC, p.id ASC`,
+    priceDesc: `${effectivePriceExpr} DESC, p.id ASC`,
+    price_desc: `${effectivePriceExpr} DESC, p.id ASC`,
     rating: 'rating_calc DESC, p.id ASC',
     title: 'LOWER(p.title) ASC, p.id ASC',
     newest: 'p.id DESC',
@@ -91,11 +93,11 @@ router.get('/', handle(async (req, res) => {
             }
             if (Number.isFinite(priceMin)) {
                 params.push(priceMin);
-                conditions.push(`p.price >= $${params.length}`);
+                conditions.push(`${effectivePriceExpr} >= $${params.length}`);
             }
             if (Number.isFinite(priceMax)) {
                 params.push(priceMax);
-                conditions.push(`p.price <= $${params.length}`);
+                conditions.push(`${effectivePriceExpr} <= $${params.length}`);
             }
             if (Number.isFinite(minRating) && minRating > 0) {
                 params.push(minRating);
