@@ -33,7 +33,7 @@ export default function ResetPassword() {
 
   const onSubmit = async event => {
     event.preventDefault();
-    if (password.length < 8) {
+    if (password.length < 6) {
       showToast(t("minResetPassword"), "error");
       return;
     }
@@ -81,11 +81,11 @@ export default function ResetPassword() {
               <>
                 <div className="form-group">
                   <label htmlFor="new-password">{t("newPassword")}</label>
-                  <input id="new-password" type="password" className="input" autoComplete="new-password" minLength={8} maxLength={72} value={password} onChange={event => setPassword(event.target.value)} required />
+                  <input id="new-password" type="password" className="input" autoComplete="new-password" minLength={6} maxLength={72} value={password} onChange={event => setPassword(event.target.value)} required />
                 </div>
                 <div className="form-group">
                   <label htmlFor="confirm-password">{t("repeatPassword")}</label>
-                  <input id="confirm-password" type="password" className="input" autoComplete="new-password" minLength={8} maxLength={72} value={confirm} onChange={event => setConfirm(event.target.value)} required />
+                  <input id="confirm-password" type="password" className="input" autoComplete="new-password" minLength={6} maxLength={72} value={confirm} onChange={event => setConfirm(event.target.value)} required />
                 </div>
                 <button className="btn auth-btn">{t("saveNewPassword")}</button>
               </>

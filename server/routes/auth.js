@@ -141,8 +141,8 @@ router.post('/reset-password', handle(async (req, res) => {
             if (!/^[a-f0-9]{64}$/i.test(token)) {
                 return res.status(422).json({ success: false, message: 'Посилання для зміни пароля некоректне або застаріле.' });
             }
-            if (newPassword.length < 8 || Buffer.byteLength(newPassword, 'utf8') > 72) {
-                return res.status(422).json({ success: false, message: 'Пароль має містити щонайменше 8 символів і не більше 72 байтів.' });
+            if (newPassword.length < 6 || Buffer.byteLength(newPassword, 'utf8') > 72) {
+                return res.status(422).json({ success: false, message: 'Пароль має містити щонайменше 6 символів і не більше 72 байтів.' });
             }
 
             const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
