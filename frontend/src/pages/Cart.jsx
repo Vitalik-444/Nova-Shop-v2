@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { getProductsCached } from "../api";
+import { getProductFinalPrice } from "../utils/format";
 import ProductCard from "../components/ProductCard";
 import ProductImage from "../components/ProductImage";
 
@@ -14,7 +15,7 @@ export default function Cart() {
   }, []);
 
   const totalCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const totalPrice = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const totalPrice = cart.reduce((sum, item) => sum + getProductFinalPrice(item) * item.quantity, 0);
 
   const recommended = useMemo(() => {
     if (!cart.length) return [];
@@ -54,14 +55,14 @@ export default function Cart() {
                 <div className="nv-cart-info">
                   <span className="nv-card-meta">{tCategory(item.category)}</span>
                   <Link to={`/product/${item.id}`} className="nv-cart-title">{tProduct(item)}</Link>
-                  <span className="nv-muted">{formatPrice(item.price)}</span>
+                  <span className="nv-muted">{formatPrice(getProductFinalPrice(item))}</span>
                 </div>
                 <div className="nv-qty">
                   <button type="button" onClick={() => changeQuantity(item.id, -1)} aria-label="-">−</button>
                   <span>{item.quantity}</span>
                   <button type="button" onClick={() => changeQuantity(item.id, 1)} aria-label="+">+</button>
                 </div>
-                <strong className="nv-cart-line">{formatPrice(item.price * item.quantity)}</strong>
+                <strong className="nv-cart-line">{formatPrice(getProductFinalPrice(item) * item.quantity)}</strong>
                 <button type="button" className="nv-icon-btn nv-cart-remove" onClick={() => removeFromCart(item.id)} aria-label={t("delete")}>
                   <i className="fa-solid fa-trash"></i>
                 </button>

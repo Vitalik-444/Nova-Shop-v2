@@ -4,6 +4,7 @@ import { useApp } from "../context/AppContext";
 import { getCategories, getProductsCached } from "../api";
 import { getStorage, setStorage } from "../utils/storage";
 import { getCategoryIcon } from "../utils/categoryIcons";
+import { getProductFinalPrice } from "../utils/format";
 import ProductImage from "./ProductImage";
 
 function SearchBox() {
@@ -148,7 +149,7 @@ function SearchBox() {
                 >
                   <ProductImage src={product.thumbnail} alt="" loading="lazy" />
                   <span className="nv-suggest-title">{tProduct(product)}</span>
-                  <strong>{formatPrice(product.price)}</strong>
+                  <strong>{formatPrice(getProductFinalPrice(product))}</strong>
                 </Link>
               ))}
               <button type="button" className="nv-suggest-all" onClick={() => submit()}>
@@ -179,7 +180,7 @@ function MiniCart() {
   }, []);
 
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const total = cart.reduce((sum, item) => sum + getProductFinalPrice(item) * item.quantity, 0);
 
   return (
     <div className="nv-pop" ref={box}>
@@ -210,7 +211,7 @@ function MiniCart() {
                           <span>{item.quantity}</span>
                           <button type="button" onClick={() => changeQuantity(item.id, 1)} aria-label="+">+</button>
                         </div>
-                        <strong>{formatPrice(item.price * item.quantity)}</strong>
+                        <strong>{formatPrice(getProductFinalPrice(item) * item.quantity)}</strong>
                       </div>
                     </div>
                     <button type="button" className="nv-minicart-remove" onClick={() => removeFromCart(item.id)} aria-label={t("delete")}>

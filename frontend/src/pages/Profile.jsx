@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { addProduct, deleteMyProduct, getCategories, getMyProducts, getOrders, updateProductDiscount } from "../api";
+import { getProductFinalPrice } from "../utils/format";
 import SettingsView from "../components/SettingsView";
 import ViewedProductsView from "../components/ViewedProductsView";
 import FeedbackView from "../components/FeedbackView";
@@ -521,7 +522,14 @@ export default function Profile({ defaultTab = "overview" }) {
                           <div className="seller-product-cat">{tCategory(product.category)}</div>
                           <h4 className="seller-product-title" title={tProduct(product)}>{tProduct(product)}</h4>
                           <div className="seller-product-meta">
-                            <div className="seller-product-price">{formatPrice(product.price)}</div>
+                            <div className="seller-product-price">
+                              {formatPrice(getProductFinalPrice(product))}
+                              {Number(product.discountPercentage) > 0 && (
+                                <span style={{ marginLeft: "6px", fontSize: "12px", color: "var(--gray)", textDecoration: "line-through", fontWeight: 400 }}>
+                                  {formatPrice(product.price)}
+                                </span>
+                              )}
+                            </div>
                             <div style={{ fontSize: "13px", color: "var(--gray)" }}>
                               <i className="fa-solid fa-warehouse"></i> {product.stock} шт.
                             </div>

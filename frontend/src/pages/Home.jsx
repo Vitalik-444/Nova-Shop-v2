@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { getCategories, getProductsCached } from "../api";
 import { getCategoryIcon } from "../utils/categoryIcons";
+import { getProductFinalPrice } from "../utils/format";
 import ProductRow from "../components/ProductRow";
 import Skeletons from "../components/Skeleton";
 import ProductImage from "../components/ProductImage";
@@ -86,7 +87,7 @@ function Hero({ products }) {
                   {slide.product && (
                     <Link to={`/product/${slide.product.id}`} className="nv-slide-product" tabIndex={slideIndex === index ? 0 : -1}>
                       <span>{tProduct(slide.product)}</span>
-                      <strong>{formatPrice(slide.product.price)}</strong>
+                      <strong>{formatPrice(getProductFinalPrice(slide.product))}</strong>
                     </Link>
                   )}
                 </div>

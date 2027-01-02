@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { createOrder } from "../api";
-import { isValidPhone, formatPhoneNumber } from "../utils/format";
+import { isValidPhone, formatPhoneNumber, getProductFinalPrice } from "../utils/format";
 import ProductImage from "../components/ProductImage";
 
 const EMPTY_FORM = {
@@ -54,7 +54,7 @@ export default function Checkout() {
   }, [user]);
 
   const totalCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const totalPrice = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const totalPrice = cart.reduce((sum, item) => sum + getProductFinalPrice(item) * item.quantity, 0);
 
   const bind = field => ({
     value: form[field],
@@ -377,7 +377,7 @@ export default function Checkout() {
                     <span>{tProduct(item)}</span>
                     <small className="nv-muted">{item.quantity} {t("nvPcs")}</small>
                   </div>
-                  <strong>{formatPrice(item.price * item.quantity)}</strong>
+                  <strong>{formatPrice(getProductFinalPrice(item) * item.quantity)}</strong>
                 </div>
               ))}
             </div>

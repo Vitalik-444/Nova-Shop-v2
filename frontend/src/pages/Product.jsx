@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { deleteProductReview, getProduct, getProductsCached, getProductReviews, submitProductReview } from "../api";
 import { translateMetaText } from "../i18n/productTranslations";
+import { getProductDiscount, getProductFinalPrice } from "../utils/format";
 import Stars from "../components/Stars";
 import ProductRow from "../components/ProductRow";
 import ProductImage from "../components/ProductImage";
@@ -282,12 +283,13 @@ export default function Product() {
   const category = tCategory(product.category);
   const images = product.images && product.images.length ? product.images : [product.thumbnail];
   const favorite = isFavorite(product.id);
-  const discount = Math.round(Number(product.discountPercentage) || 0);
-  const oldPrice = discount ? product.price / (1 - discount / 100) : null;
-  const savings = oldPrice ? oldPrice - product.price : 0;
+  const discount = Math.round(getProductDiscount(product));
+  const finalPrice = getProductFinalPrice(product);
+  const oldPrice = discount > 0 ? Number(product.price) : null;
+  const savings = oldPrice ? Math.max(0, oldPrice - finalPrice) : 0;
   const inStock = product.stock === undefined || product.stock > 0;
   const lowStock = inStock && product.stock > 0 && product.stock <= 10;
-  const installmentPerMonth = Math.round(product.price / 12);
+  const installmentPerMonth = Math.round(finalPrice / 12);
 
   const rawShipping = product.shippingInformation || "Ships in 1-2 business days";
   const rawWarranty = product.warrantyInformation || "1 year warranty";
@@ -585,7 +587,7 @@ export default function Product() {
             <div className="nv-hero-price-card">
               <div className="nv-price-main-block">
                 <div className="nv-price-primary-row">
-                  <span className="nv-price-value-v2">{formatPrice(product.price)}</span>
+                  <span className="nv-price-value-v2">{formatPrice(finalPrice)}</span>
                   {oldPrice && <span className="nv-price-old-v2">{formatPrice(oldPrice)}</span>}
                 </div>
 
@@ -1018,7 +1020,7 @@ export default function Product() {
       {/* Sticky Mobile Buy Bar */}
       <div className="nv-mobile-buy-v2">
         <div className="nv-mobile-buy-info">
-          <div className="nv-mobile-price">{formatPrice(product.price)}</div>
+          <div className="nv-mobile-price">{formatPrice(finalPrice)}</div>
           {oldPrice && <div className="nv-mobile-old-price">{formatPrice(oldPrice)}</div>}
         </div>
         <div className="nv-mobile-buy-actions">
