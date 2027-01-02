@@ -1594,6 +1594,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  overscroll-behavior: contain;
   animation: nvFadeIn 0.2s ease;
 }
 
