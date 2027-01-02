@@ -197,6 +197,18 @@ export function fetchServerFavorites() {
   }, null);
 }
 
+export function addFavorite(productId) {
+  return safe(() => send(`${FAVORITES_URL}/${productId}`, {}, "POST"), null);
+}
+
+export function removeFavorite(productId) {
+  return safe(() => send(`${FAVORITES_URL}/${productId}`, {}, "DELETE"), null);
+}
+
+export function clearServerFavorites() {
+  return safe(() => send(FAVORITES_URL, {}, "DELETE"), null);
+}
+
 export function syncFavorites(favorites) {
   return safe(() => send(FAVORITES_URL, favorites, "PUT"), null);
 }

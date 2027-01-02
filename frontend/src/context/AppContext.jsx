@@ -355,15 +355,6 @@ export function AppProvider({ children }) {
     }
   }, [setCartLocal]);
 
-  const persistFavorites = useCallback(next => {
-    setFavoritesLocal(next);
-    if (userRef.current) {
-      api.syncFavorites(next);
-    } else {
-      setStorage("favorites", next);
-    }
-  }, [setFavoritesLocal]);
-
   const addToCart = useCallback(async (id, quantity = 1) => {
     const product = await api.getProduct(id);
     if (!product) return;
@@ -417,17 +408,34 @@ export function AppProvider({ children }) {
     const current = favoritesRef.current;
     const exists = current.some(item => Number(item.id) === numericId);
     if (exists) {
-      persistFavorites(current.filter(item => Number(item.id) !== numericId));
+      const next = current.filter(item => Number(item.id) !== numericId);
+      setFavoritesLocal(next);
+      if (userRef.current) {
+        api.removeFavorite(numericId);
+      } else {
+        setStorage("favorites", next);
+      }
       showToast(t("removedFavorite"));
     } else {
-      persistFavorites([...current, product]);
+      const next = [product, ...current];
+      setFavoritesLocal(next);
+      if (userRef.current) {
+        api.addFavorite(numericId);
+      } else {
+        setStorage("favorites", next);
+      }
       showToast(t("addedFavorite"));
     }
-  }, [persistFavorites, showToast, t]);
+  }, [setFavoritesLocal, showToast, t]);
 
   const clearFavorites = useCallback(() => {
-    persistFavorites([]);
-  }, [persistFavorites]);
+    setFavoritesLocal([]);
+    if (userRef.current) {
+      api.clearServerFavorites();
+    } else {
+      setStorage("favorites", []);
+    }
+  }, [setFavoritesLocal]);
 
   const login = useCallback(async (email, password) => {
     const result = await api.login(email, password);
